@@ -1,0 +1,2 @@
+action_id,title,owner,due_date,priority,status,blocker,requires_leadership,department,completed_date,description
+,EXAMPLE — Send revised vendor checklist,Ops Coordinator,2026-12-11,High,Not Started,,false,Operations,,

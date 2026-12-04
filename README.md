@@ -1,0 +1,132 @@
+# Efficiency Engine
+
+**Unified Operations Intelligence & Automation Platform** — *Less Administration. More Strategic Decisions.*
+
+A working Streamlit + SQL application built in response to the Business Analyst case study *The "Efficiency Engine" Project*. It turns budget tracking by email, unlinked candidate spreadsheets, untracked action items and repeated admin questions into one self-service system. With it, the Director of Operations reviews exceptions and decisions instead of collecting status.
+
+> **Independent candidate-built proof of concept.** Not an official, approved or endorsed Cushman & Wakefield product. Demonstration records are labelled *"Illustrative demonstration data — not actual Cushman & Wakefield operational information."* The case-study PDF, real company data and the case-study candidate names are **not** in this repository.
+
+![Executive Command Center (synthetic demonstration data)](docs/images/command_center.png)
+
+## What it delivers
+
+| Case-study deliverable | Where |
+|---|---|
+| **1. Workflow Triage & Automation Plan.** Meeting Hygiene & Action Items is automated end to end. | App: *Meeting & Action-Item Automation* + *Automation & Workflow Center* · [docs/workflow_automation_plan.md](docs/workflow_automation_plan.md) |
+| **2. Status-Free Operations Health Dashboard** with 3 KPIs and the reasoning for choosing them | App: *Executive Command Center* · [docs/dashboard_wireframe.md](docs/dashboard_wireframe.md) |
+| **3. Executive summary** (179 words; the #1 bottleneck and two 30-day recommendations) | App: *Executive Reporting* · [docs/executive_summary.md](docs/executive_summary.md) |
+
+Full report: [docs/case_study_solution.md](docs/case_study_solution.md) · Presentation outline: [docs/presentation.md](docs/presentation.md) · Demo script: [docs/demo_script.md](docs/demo_script.md) · User guide: [docs/user_guide.md](docs/user_guide.md)
+
+**The three KPIs**
+- **Budget Utilization** = approved actual expenditure ÷ approved budget, shown against the time-phased plan.
+- **Hiring Exception Rate** = open requisitions with an overdue or missing next action ÷ open requisitions.
+- **On-Time Completion Rate** = action items due in the period and completed by their deadline ÷ items due in the period.
+
+Each one shows its formula, SQL, records and sources. If its data is missing, it shows **N/A** instead of a guess.
+
+## The 12 modules
+
+Executive Command Center · Finance & Budget Intelligence · Recruitment Intelligence · Meeting & Action-Item Automation · Administrative Self-Service · Unified Data Intake Center · Intelligent Operations Assistant · Executive Reporting · Automation & Workflow Center · Data Sources & Audit Trail · Settings & Administration · About the Project
+
+**Two data modes** (sidebar):
+- **Demonstration data**: synthetic, labelled records that exercise every workflow.
+- **Case-study facts only**: just what the case study states. For example, Budget Utilization shows N/A because actual spend was not supplied.
+
+**Six simulated roles** (Director, Finance Analyst, Recruitment Specialist, Operations Coordinator, Employee, Administrator) show role-based access. The checks run in the pages and again in the data-access layer. *Simulated role switching is not authentication.*
+
+## Quick start
+
+Requires Python 3.11+ (tested on 3.13).
+
+```bash
+# 1. Create and activate a virtual environment
+python -m venv .venv
+source .venv/bin/activate            # Windows PowerShell: .venv\Scripts\Activate.ps1
+
+# 2. Install dependencies
+pip install -r requirements.txt      # add -r requirements-dev.txt to run tests
+
+# 3–4. Initialize the databases and load synthetic demonstration data
+python scripts/initialize_database.py --reset
+
+# 5. Start the app  → http://localhost:8501
+streamlit run app.py
+```
+
+The app also creates and seeds empty databases automatically on first start.
+
+```bash
+# 6. Run the automation rules (what an external scheduler would call)
+python scripts/run_automations.py --mode demo
+
+# 7. Run the tests
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+Optional: `EE_AS_OF=2026-12-04` pins the business date for reproducible demos. See [.env.example](.env.example).
+
+## Scheduling (Streamlit is not a scheduler)
+
+`scripts/run_automations.py` is a standalone runner. Call it from cron, Windows Task Scheduler, a cloud scheduler or an approved Power Automate flow:
+
+```cron
+0 7 * * 1-5  cd /path/to/efficiency-engine && .venv/bin/python scripts/run_automations.py --mode demo >> logs/automation.log 2>&1
+```
+
+Runs are logged with `triggered_by = scheduler`. The app only reports a scheduler as active after it has recorded such a run. GitHub Actions runs the tests (CI); it is not used to schedule jobs on confidential data.
+
+## Deploying
+
+### Push to GitHub
+```bash
+git init -b main && git add . && git commit -m "Efficiency Engine"
+git remote add origin https://github.com/<your-user>/efficiency-engine.git
+git push -u origin main
+```
+
+### Sanitized demo on Streamlit Community Cloud
+1. Sign in at share.streamlit.io with GitHub and choose **Create app**.
+2. Select this repository, branch `main`, main file `app.py`. Dependencies come from `requirements.txt`.
+3. **Secrets** (*App settings → Secrets*): none are needed for the SQLite demo. For persistence, paste the keys from [.streamlit/secrets.toml.example](.streamlit/secrets.toml.example).
+4. Deploy. Note: the app's local filesystem is not durable storage, so the SQLite demo data can reset when the app restarts. That is fine for a demo but not for real use.
+
+### Persistent production database
+```bash
+pip install -r requirements-postgres.txt
+export DATABASE_URL_FACTUAL="postgresql+psycopg://USER:PASSWORD@HOST:5432/efficiency_engine"
+python scripts/initialize_database.py --mode factual     # creates tables; loads reference data and the case-study facts only
+```
+For real deployment, use company-approved hosting, SSO, a managed database with backups, a security review and integration approvals. See [docs/security_and_privacy.md](docs/security_and_privacy.md).
+
+## Repository layout
+
+```
+app.py                      Streamlit entry point (st.navigation, 12 pages)
+modules/                    UI pages + shared components (no SQL in pages)
+database/                   models.py (schema) · connection.py · queries.py (parameterized, role-checked) · seed_demo_data.py · schema.sql
+services/                   kpi_engine · automation · notifications · validation · intake · report_generator · assistant
+                            · authentication · source_tracking · roi · note_extraction · roadmap · config
+scripts/                    initialize_database.py · run_automations.py · generate_docs.py
+data/input_templates/       blank CSV templates per dataset
+data/synthetic_demo/        example rows + a deliberately invalid file for the validation demo
+docs/                       report, deliverables, architecture, data dictionary, security, roadmap, guides
+tests/                      96 tests mapped to the 20 acceptance criteria
+.github/workflows/ci.yml    CI: install, seed, pytest on Python 3.11 and 3.13
+```
+
+## Testing
+
+`pytest -q` runs 96 tests: KPIs, validation, exports, idempotent automation, role restrictions, N/A handling, repository hygiene, and every page rendered for all six roles in both modes through Streamlit's `AppTest`. Results and limits are in [docs/test_results.md](docs/test_results.md). Traceability from requirements to tests is in [docs/requirements_traceability.md](docs/requirements_traceability.md).
+
+## Technology
+
+Python · Streamlit · SQLAlchemy Core · SQLite / PostgreSQL · pandas · Plotly · openpyxl · ReportLab · pytest · GitHub Actions. The proposed enterprise integration uses Microsoft Lists/SharePoint, Power Automate, Teams Workflows and Microsoft Graph. **None of these are connected in this proof of concept.**
+
+## Limitations
+
+The roles are simulated, notifications only go to a local outbox, and scheduling needs an external scheduler. Hosted SQLite is not durable. Self-service articles are proposed templates, because no official procedures were supplied. All business-impact figures are projections until a pilot measures them.
+
+---
+Built by **Shrey Bhatt** · MS Business Analytics (FinTech), Washington University in St. Louis, Olin Business School

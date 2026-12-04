@@ -1,0 +1,2 @@
+candidate_id,req_id,stage,recruitment_owner,next_action,next_action_due,interview_date,decision_deadline,decision_required
+CAND-001,REQ-101,Screening,Talent Partner,Phone screen,2026-12-09,,,false

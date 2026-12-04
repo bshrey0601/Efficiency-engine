@@ -1,0 +1,22 @@
+# --- Confidential or environment-specific material: never commit ---
+*.pdf
+private/
+.env
+.streamlit/secrets.toml
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+logs/
+reports/
+
+# --- Python / tooling ---
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.coverage
+htmlcov/
+.DS_Store

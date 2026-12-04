@@ -1,0 +1,7 @@
+# Runtime (versions verified together on Python 3.13; Python 3.11+ supported)
+streamlit>=1.50,<2
+SQLAlchemy>=2.0,<2.2
+pandas>=2.2,<4
+plotly>=5.24,<8
+openpyxl>=3.1,<4
+reportlab>=4.2,<6

@@ -1,0 +1,2 @@
+txn_id,txn_date,record_type,category,department,vendor,description,amount,invoice_ref,approval_status,payment_status,owner
+,2026-11-20,Actual,Technology & Software,Technology,Example Vendor Inc.,EXAMPLE ROW — delete before import,1250.0,INV-EXAMPLE-001,Pending,Unpaid,Finance Analyst

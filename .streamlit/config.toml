@@ -1,0 +1,14 @@
+[theme]
+primaryColor = "#0E9F8E"
+font = "sans-serif"
+
+[server]
+headless = true
+runOnSave = false
+maxUploadSize = 20
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

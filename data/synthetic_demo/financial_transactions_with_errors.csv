@@ -1,0 +1,5 @@
+txn_date,record_type,category,vendor,amount,invoice_ref,approval_status,department
+2026-11-30,Actual,Facilities,Brightline Facilities,"12,400.00",INV-BRI-9001,Approved,Facilities & Administration
+not a date,Actual,Facilities,Brightline Facilities,800,INV-BRI-9002,Approved,
+2026-11-29,Actual,Catering,,-50,,Maybe,
+2026-11-30,Actual,Facilities,Brightline Facilities,12400,INV-BRI-9001,Approved,
