@@ -215,7 +215,7 @@ def render() -> None:
                 st.markdown("**Proposed decisions:** " + "; ".join(decs_))
             if can(a, "meetings.write") and not props.empty:
                 if st.button("Save approved items", type="primary", key="mtg_save_props", icon=":material/task_alt:"):
-                    chosen = edited[edited.approve.astype(bool)]
+                    chosen = edited[edited["approve"].astype(bool)]
                     try:
                         with ctx.engine.begin() as conn:
                             ids = [q.add_action_item(conn, a, dict(title=r.title, owner=r.owner if isinstance(r.owner, str) and r.owner else None,

@@ -2,13 +2,13 @@
 
 Executed in the build environment on **December 4, 2026** with `EE_AS_OF=2026-12-04`:
 
-- Python 3.13.18 · Streamlit 1.68.0 · SQLAlchemy 2.1.9 · pandas 3.0.5 · Plotly 7.2.0 · openpyxl 3.1.5 · ReportLab 5.0.1 · pytest 9.1.1
+- Python 3.13.18 · Streamlit 1.68.0 · SQLAlchemy 2.1.9 · pandas 3.0.5 and 3.1.2 (both runs passed) · Plotly 7.2.0 · openpyxl 3.1.5 · ReportLab 5.0.1 · pytest 9.1.1
 - Command: `pytest -q -rA`
 - **Result: 96 passed, 0 failed.**
 
 ## Not executed here (disclosed)
 
-- **GitHub Actions CI** (`.github/workflows/ci.yml`) has not yet run on GitHub; it runs on the first push. Python 3.11 is in the CI matrix but was not run locally.
+- **GitHub Actions CI** (`.github/workflows/ci.yml`) runs on every push (Python 3.11 and 3.13). Its first run caught a pandas 3.1 incompatibility (a table column named `select` now clashes with `DataFrame.select`), which was fixed in the second commit. See the repository's Actions tab for the current status.
 - **PostgreSQL**: the schema and queries are written to be portable, but no PostgreSQL server was available, so persistence (criterion 14) was verified on a SQLite file only.
 - **Streamlit Community Cloud deployment** was not performed (it requires the repository owner's Streamlit account).
 - **External notification delivery** is not implemented; Sent/Failed transitions are tested with a fake sender.

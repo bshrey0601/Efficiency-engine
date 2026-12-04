@@ -76,11 +76,11 @@ def render() -> None:
             if rec:
                 v = v[v.recipient.isin(rec)]
             v = v[["notification_id", "status", "severity", "recipient", "subject", "rule_id", "entity_id", "created_at", "body"]].copy()
-            v.insert(0, "select", False)
-            edited = st.data_editor(v, hide_index=True, key="au_outbox", height=360, disabled=[c for c in v.columns if c != "select"],
-                                    column_config={"select": st.column_config.CheckboxColumn("ack"),
+            v.insert(0, "ack", False)
+            edited = st.data_editor(v, hide_index=True, key="au_outbox", height=360, disabled=[c for c in v.columns if c != "ack"],
+                                    column_config={"ack": st.column_config.CheckboxColumn("ack"),
                                                    "created_at": st.column_config.DatetimeColumn("created", format="MMM D HH:mm")})
-            ids = edited.loc[edited.select.astype(bool), "notification_id"].tolist()
+            ids = edited.loc[edited["ack"].astype(bool), "notification_id"].tolist()
             if st.button(f"Acknowledge selected ({len(ids)})", disabled=not ids, key="au_ack", icon=":material/done_all:"):
                 with ctx.engine.begin() as conn:
                     n = acknowledge(conn, ctx.actor, ids)

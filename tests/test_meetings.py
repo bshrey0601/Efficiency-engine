@@ -78,7 +78,7 @@ def test_note_extraction_proposes_items_with_owner_and_due_date():
     as_of = date(2026, 12, 4)  # Friday
     props, decisions = extract(SAMPLE_NOTES, as_of)
     assert len(decisions) == 1
-    assert len(props) == 5 and props.approve.all()  # proposals only — approval is a separate human step
+    assert len(props) == 5 and props["approve"].all()  # proposals only — approval is a separate human step
     by_owner = props.set_index("owner", drop=False)
     assert by_owner.loc["Priya", "due_date"] == date(2026, 12, 11)  # "by Friday" from a Friday = next Friday
     assert by_owner.loc["Marcus", "due_date"] == date(2026, 12, 10)
