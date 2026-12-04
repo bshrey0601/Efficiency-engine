@@ -6,6 +6,8 @@ A working Streamlit + SQL application built in response to the Business Analyst 
 
 > **Independent candidate-built proof of concept.** Not an official, approved or endorsed Cushman & Wakefield product. Demonstration records are labelled *"Illustrative demonstration data — not actual Cushman & Wakefield operational information."* The case-study PDF, real company data and the case-study candidate names are **not** in this repository.
 
+**▶ Live tool:** https://efficiency-engine.streamlit.app · **Project page (GitHub Pages):** https://bshrey0601.github.io/Efficiency-engine/
+
 ![Executive Command Center (synthetic demonstration data)](docs/images/command_center.png)
 
 ## What it delivers
@@ -92,6 +94,13 @@ git push -u origin main
 3. **Secrets** (*App settings → Secrets*): none are needed for the SQLite demo. For persistence, paste the keys from [.streamlit/secrets.toml.example](.streamlit/secrets.toml.example).
 4. Deploy. Note: the app's local filesystem is not durable storage, so the SQLite demo data can reset when the app restarts. That is fine for a demo but not for real use.
 
+### Project page on GitHub Pages
+`site/` holds a static project page that embeds the live Streamlit app (`?embed=true`) and summarizes the case study.
+`.github/workflows/pages.yml` publishes it on every change to `site/`.
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions.** Pages for a private repository needs a paid plan (e.g. GitHub Pro); on GitHub Free the repository must be public.
+2. **Actions → Deploy project page → Run workflow** (or push a change to `site/`).
+3. The Streamlit app must be **public** to appear inside the page. Streamlit Community Cloud does not support embedding private apps.
+
 ### Persistent production database
 ```bash
 pip install -r requirements-postgres.txt
@@ -111,9 +120,11 @@ services/                   kpi_engine · automation · notifications · validat
 scripts/                    initialize_database.py · run_automations.py · generate_docs.py
 data/input_templates/       blank CSV templates per dataset
 data/synthetic_demo/        example rows + a deliberately invalid file for the validation demo
+site/                       static GitHub Pages project page that embeds the live app
 docs/                       report, deliverables, architecture, data dictionary, security, roadmap, guides
 tests/                      96 tests mapped to the 20 acceptance criteria
 .github/workflows/ci.yml    CI: install, seed, pytest on Python 3.11 and 3.13
+.github/workflows/pages.yml GitHub Pages deployment of site/
 ```
 
 ## Testing

@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TEXT_SUFFIXES = {".py", ".md", ".csv", ".toml", ".yml", ".yaml", ".txt", ".sql", ".css", ".svg", ".example", ".json"}
+TEXT_SUFFIXES = {".py", ".md", ".csv", ".toml", ".yml", ".yaml", ".txt", ".sql", ".css", ".svg", ".example", ".json", ".html"}
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "private", ".venv", "venv"}
 
 
@@ -27,7 +27,7 @@ NAME_HASHES = {
 # SHA-256 of the two-letter initials given in the case study. Checked case-sensitively in prose/data files
 # only, because the lower-case module alias for the report generator legitimately uses the same letters.
 INITIALS_HASH = "fdb420b73cbe242bfcf946b4a5e095d711c891ed78e12a724b9878166a4068c8"
-PROSE_SUFFIXES = {".md", ".csv", ".txt", ".json"}
+PROSE_SUFFIXES = {".md", ".csv", ".txt", ".json", ".html"}
 
 
 def _files():

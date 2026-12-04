@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Efficiency Engine — Unified Operations Intelligence & Automation Platform</title>
+<meta name="description" content="A working operations intelligence and automation tool built for a Business Analyst case study: one source of truth for budget, hiring and action items, three traceable KPIs, and exception-only escalation.">
+<meta property="og:title" content="Efficiency Engine — Less Administration. More Strategic Decisions.">
+<meta property="og:description" content="Live Streamlit + SQL tool: executive dashboard, automated action-item workflow, sourced reports. Candidate-built proof of concept.">
+<meta property="og:image" content="assets/command_center.webp">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<style>
+  :root {
+    --navy: #0B1F3A; --navy-2: #16325A; --teal: #0E9F8E; --teal-2: #14B8A6; --amber: #D69E2E; --red: #C53030;
+    --ink: #13233B; --ink-2: #4A5A70; --line: #DCE3EC; --soft: #F4F7FA; --white: #fff;
+    --radius: 16px; --max: 1180px;
+    --app-url: "https://efficiency-engine.streamlit.app";
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--ink); background: var(--white); -webkit-font-smoothing: antialiased; }
+  a { color: var(--teal); }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3 { line-height: 1.15; letter-spacing: -0.02em; margin: 0; }
+  h2 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); }
+  .eyebrow { font-size: .78rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--teal); margin-bottom: 10px; }
+  .lede { color: var(--ink-2); font-size: 1.06rem; max-width: 760px; margin: 12px 0 0; }
+  section { padding: 84px 0; }
+  section.alt { background: var(--soft); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+
+  /* nav */
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(11,31,58,.96); backdrop-filter: saturate(140%) blur(8px); }
+  nav .wrap { display: flex; align-items: center; gap: 22px; height: 62px; }
+  nav .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 700; }
+  nav .brand img { width: 30px; height: 30px; border-radius: 8px; }
+  nav .links { display: flex; gap: 20px; margin-left: auto; }
+  nav .links a { color: rgba(255,255,255,.78); text-decoration: none; font-size: .9rem; }
+  nav .links a:hover { color: #fff; }
+  @media (max-width: 860px) { nav .links { display: none; } }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px; font-weight: 650; font-size: .95rem;
+         text-decoration: none; border: 1px solid transparent; transition: transform .15s ease, box-shadow .15s ease, background .15s ease; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary { background: var(--teal); color: #fff; box-shadow: 0 6px 18px rgba(14,159,142,.28); }
+  .btn-primary:hover { background: #0b8c7d; }
+  .btn-ghost { color: #fff; border-color: rgba(255,255,255,.35); }
+  .btn-ghost:hover { background: rgba(255,255,255,.08); }
+  nav .btn { padding: 8px 14px; font-size: .85rem; }
+
+  /* hero */
+  .hero { background: radial-gradient(1200px 500px at 85% -10%, rgba(20,184,166,.28), transparent 60%),
+                      linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 70%, #134E5E 100%);
+          color: #fff; padding: 88px 0 96px; overflow: hidden; }
+  .hero .grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
+  @media (max-width: 960px) { .hero .grid { grid-template-columns: 1fr; } }
+  .hero h1 { font-size: clamp(2.3rem, 5vw, 3.6rem); font-weight: 800; }
+  .hero h1 span { color: var(--teal-2); }
+  .hero p.sub { color: rgba(255,255,255,.82); font-size: 1.15rem; margin: 18px 0 26px; max-width: 600px; }
+  .hero .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; font-size: .78rem; padding: 6px 12px; border-radius: 99px;
+          background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); color: rgba(255,255,255,.85); margin-bottom: 22px; }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--teal-2); }
+  .kpi-stack { display: grid; gap: 14px; }
+  .kpi { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: var(--radius); padding: 18px 20px;
+         animation: rise .6s ease-out both; }
+  .kpi:nth-child(2) { animation-delay: .1s; } .kpi:nth-child(3) { animation-delay: .2s; }
+  .kpi .label { font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.7); font-weight: 700; }
+  .kpi .formula { font-size: .9rem; color: rgba(255,255,255,.9); margin-top: 6px; }
+  .bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.14); margin-top: 12px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: var(--w); border-radius: 99px; background: var(--c); animation: fill 1.2s cubic-bezier(.2,.7,.2,1) .3s both; }
+
+  /* live app */
+  .live-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: 22px; }
+  .frame { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: #fff;
+           box-shadow: 0 24px 60px rgba(11,31,58,.14); }
+  .frame-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #EEF2F6; border-bottom: 1px solid var(--line); }
+  .frame-bar span { width: 11px; height: 11px; border-radius: 50%; background: #CBD5E0; }
+  .frame-bar code { margin-left: 10px; font-size: .8rem; color: var(--ink-2); background: #fff; border: 1px solid var(--line);
+                    border-radius: 6px; padding: 3px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .frame-bar a { margin-left: auto; font-size: .82rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .frame iframe { display: block; width: 100%; height: 900px; border: 0; background: #fff; }
+  @media (max-width: 700px) { .frame iframe { height: 720px; } }
+  .note { font-size: .86rem; color: var(--ink-2); margin-top: 14px; }
+  .notice { border-left: 4px solid var(--amber); background: rgba(214,158,46,.10); border-radius: 10px; padding: 12px 16px; font-size: .9rem; margin-top: 16px; }
+
+  /* cards */
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 18px; margin-top: 34px; }
+  .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 14px; margin-top: 34px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-top: 30px; }
+  @media (max-width: 1000px) { .grid-5 { grid-template-columns: repeat(2, minmax(0,1fr)); } .grid-4 { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  @media (max-width: 760px) { .grid-3 { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { .grid-5, .grid-4 { grid-template-columns: 1fr; } }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; transition: transform .18s ease, box-shadow .18s ease; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(11,31,58,.08); }
+  .fact .num { font-size: 2rem; font-weight: 800; color: var(--navy); letter-spacing: -0.03em; }
+  .fact p { margin: 6px 0 10px; font-size: .93rem; color: var(--ink-2); }
+  .src { font-size: .72rem; font-weight: 700; color: var(--teal); letter-spacing: .06em; }
+  .rootcause { margin-top: 28px; padding: 18px 22px; border-radius: var(--radius); background: var(--navy); color: #fff; font-size: 1.02rem; }
+  .rootcause b { color: var(--teal-2); }
+
+  .kpi-card h3 { font-size: 1.15rem; margin: 6px 0 10px; }
+  .kpi-card .f { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; background: var(--soft);
+                 border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; color: var(--ink); }
+  .kpi-card p { font-size: .93rem; color: var(--ink-2); margin: 12px 0 0; }
+  .tag { display: inline-block; font-size: .7rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; letter-spacing: .04em; }
+  .t-fin { background: rgba(58,123,200,.12); color: #2C5F99; } .t-rec { background: rgba(14,159,142,.12); color: #0B7A6D; } .t-act { background: rgba(214,158,46,.16); color: #975A16; }
+
+  .flow-label { font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); margin: 30px 0 10px; }
+  .flow { display: flex; gap: 0; align-items: stretch; overflow-x: auto; padding-bottom: 4px; }
+  .step { flex: 1 1 0; min-width: 118px; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 12px; font-size: .86rem; }
+  .step b { display: block; font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 4px; }
+  .flow.future .step { border-color: rgba(14,159,142,.45); background: rgba(14,159,142,.06); }
+  .flow.current .step { border-style: dashed; }
+  .arrow { flex: 0 0 26px; align-self: center; height: 2px; margin: 0 3px; position: relative;
+           background: repeating-linear-gradient(90deg, #A0AEC0 0 5px, transparent 5px 9px); }
+  .flow.future .arrow { background: repeating-linear-gradient(90deg, var(--teal) 0 5px, transparent 5px 9px); }
+  .arrow::after { content: ""; position: absolute; right: -3px; top: -4px; border: 5px solid transparent; border-left-color: #A0AEC0; }
+  .flow.future .arrow::after { border-left-color: var(--teal); }
+
+  .module { display: flex; gap: 12px; align-items: flex-start; }
+  .module .n { flex: 0 0 30px; height: 30px; border-radius: 8px; background: var(--navy); color: #fff; font-weight: 700; font-size: .8rem;
+               display: grid; place-items: center; }
+  .module h4 { margin: 2px 0 4px; font-size: .98rem; }
+  .module p { margin: 0; font-size: .86rem; color: var(--ink-2); }
+  .module.primary .n { background: var(--teal); }
+
+  .summary { display: grid; grid-template-columns: 1fr 300px; gap: 36px; margin-top: 30px; align-items: start; }
+  @media (max-width: 900px) { .summary { grid-template-columns: 1fr; } }
+  .memo { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 30px 32px; font-size: 1rem; }
+  .memo .meta { font-size: .8rem; color: var(--ink-2); border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 16px; }
+  .memo p { margin: 0 0 14px; } .memo p:last-child { margin: 0; }
+  .side .stat { border-left: 3px solid var(--teal); padding: 6px 0 6px 14px; margin-bottom: 18px; }
+  .side .stat b { display: block; font-size: 1.6rem; color: var(--navy); }
+  .side .stat span { font-size: .86rem; color: var(--ink-2); }
+
+  .shots { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; margin-top: 30px; }
+  .shots figure { margin: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
+  .shots figure:first-child { grid-row: span 2; }
+  .shots img { display: block; width: 100%; height: auto; }
+  .shots figcaption { font-size: .8rem; color: var(--ink-2); padding: 10px 14px; border-top: 1px solid var(--line); }
+  @media (max-width: 860px) { .shots { grid-template-columns: 1fr; } .shots figure:first-child { grid-row: auto; } }
+
+  .stack { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .stack span { font-size: .82rem; border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 5px 12px; }
+  .honest { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; margin-top: 30px; }
+  @media (max-width: 760px) { .honest { grid-template-columns: 1fr; } }
+  .honest ul { margin: 10px 0 0; padding-left: 18px; color: var(--ink-2); font-size: .93rem; }
+  .honest li { margin-bottom: 6px; }
+
+  footer { background: var(--navy); color: rgba(255,255,255,.75); padding: 40px 0; font-size: .86rem; }
+  footer .row { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  footer a { color: var(--teal-2); }
+
+  .reveal { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .6s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes fill { from { width: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .kpi, .bar i { animation: none; }
+    .reveal { opacity: 1; transform: none; transition: none; }
+    .btn, .card { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav aria-label="Primary">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/logo.svg" alt="" width="30" height="30">Efficiency Engine</a>
+    <div class="links">
+      <a href="#live">Live tool</a><a href="#problem">Problem</a><a href="#solution">Solution</a>
+      <a href="#kpis">KPIs</a><a href="#summary">Executive summary</a><a href="#build">How it's built</a>
+    </div>
+    <a class="btn btn-primary" href="https://efficiency-engine.streamlit.app" target="_blank" rel="noopener">Open the app ↗</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap grid">
+    <div>
+      <div class="chip">Business Analyst case study · working proof of concept</div>
+      <h1>Less administration.<br><span>More strategic decisions.</span></h1>
+      <p class="sub">Efficiency Engine turns budget tracking by email, unlinked candidate spreadsheets and untracked meeting
+        actions into one self-service system — so the Director of Operations reviews exceptions and decisions instead of
+        collecting status.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#live">Try the live tool</a>
+        <a class="btn btn-ghost" href="https://efficiency-engine.streamlit.app" target="_blank" rel="noopener">Open full screen ↗</a>
+      </div>
+    </div>
+    <div class="kpi-stack" aria-label="The three primary KPIs">
+      <div class="kpi"><div class="label">KPI 1 · Budget utilization</div>
+        <div class="formula">Approved actual spend ÷ approved budget, read against the time-phased plan</div>
+        <div class="bar"><i style="--w:85%; --c:#14B8A6"></i></div></div>
+      <div class="kpi"><div class="label">KPI 2 · Hiring exception rate</div>
+        <div class="formula">Open roles with an overdue or missing next action ÷ open roles</div>
+        <div class="bar"><i style="--w:67%; --c:#E05656"></i></div></div>
+      <div class="kpi"><div class="label">KPI 3 · On-time completion rate</div>
+        <div class="formula">Action items finished by their deadline ÷ items due in the period</div>
+        <div class="bar"><i style="--w:88%; --c:#D69E2E"></i></div></div>
+    </div>
+  </div>
+</header>
+
+<section id="live">
+  <div class="wrap">
+    <div class="live-head">
+      <div>
+        <div class="eyebrow">Live tool</div>
+        <h2>Use the real application below</h2>
+        <p class="lede">The full Streamlit app runs inside this page. Switch the simulated role or data mode in its sidebar,
+          update an action item, run the automations, or export a PDF report.</p>
+      </div>
+      <a class="btn btn-primary" href="https://efficiency-engine.streamlit.app" target="_blank" rel="noopener">Open full screen ↗</a>
+    </div>
+    <div class="frame">
+      <div class="frame-bar"><span></span><span></span><span></span><code>efficiency-engine.streamlit.app</code>
+        <a href="https://efficiency-engine.streamlit.app" target="_blank" rel="noopener">New tab ↗</a></div>
+      <iframe src="https://efficiency-engine.streamlit.app/?embed=true"
+              title="Efficiency Engine live application" loading="lazy"
+              allow="clipboard-write; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </div>
+    <p class="note">If the app has been idle it may show a wake-up screen first — click the button and give it about 30
+      seconds. If the frame stays blank, use <a href="https://efficiency-engine.streamlit.app" target="_blank" rel="noopener">Open full screen</a>.</p>
+    <div class="notice"><b>Demonstration data.</b> The tool opens in demonstration mode with synthetic records labelled
+      “Illustrative demonstration data — not actual Cushman &amp; Wakefield operational information.” Switch to
+      <i>Case-study facts only</i> to see exactly what the case study supplied — anything it didn't supply shows as N/A.</div>
+  </div>
+</section>
+
+<section class="alt" id="problem">
+  <div class="wrap reveal">
+    <div class="eyebrow">The business problem</div>
+    <h2>Five symptoms, one root cause</h2>
+    <p class="lede">Facts as stated in the case study (not independently verified).</p>
+    <div class="grid-5">
+      <div class="card fact"><div class="num">10 h</div><p>per week the Director spends answering routine status questions</p><div class="src">CS-01</div></div>
+      <div class="card fact"><div class="num">$15M</div><p>budget tracked through email</p><div class="src">CS-02</div></div>
+      <div class="card fact"><div class="num">3</div><p>open roles; candidate data in unlinked spreadsheets</p><div class="src">CS-03</div></div>
+      <div class="card fact"><div class="num">5</div><p>status meetings a week, because action items aren't tracked</p><div class="src">CS-04</div></div>
+      <div class="card fact"><div class="num">60%</div><p>of admin inquiries: vendor setup, billing status, system access</p><div class="src">CS-05</div></div>
+    </div>
+    <div class="rootcause"><b>Root cause:</b> fragmented information, no standardized intake and no named data owners — so status
+      can only be obtained by asking someone, and the Director becomes the department's manual information gatekeeper.</div>
+  </div>
+</section>
+
+<section id="solution">
+  <div class="wrap reveal">
+    <div class="eyebrow">The solution</div>
+    <h2>Automate one workflow end to end — then put everything on one dashboard</h2>
+    <p class="lede">The primary automated workflow is <b>meeting hygiene and action-item management</b>: the most frequent pain,
+      the least sensitive data, and the accountability layer that finance approvals and hiring next steps reuse.</p>
+    <div class="flow-label">Current state</div>
+    <div class="flow current">
+      <div class="step"><b>1</b>Meeting held</div><div class="arrow"></div>
+      <div class="step"><b>2</b>Notes taken manually</div><div class="arrow"></div>
+      <div class="step"><b>3</b>Actions sent by email</div><div class="arrow"></div>
+      <div class="step"><b>4</b>Director chases updates</div><div class="arrow"></div>
+      <div class="step"><b>5</b>Another status meeting</div>
+    </div>
+    <div class="flow-label">Future state — implemented</div>
+    <div class="flow future">
+      <div class="step"><b>1</b>Structured update submitted</div><div class="arrow"></div>
+      <div class="step"><b>2</b>Owner &amp; deadline assigned</div><div class="arrow"></div>
+      <div class="step"><b>3</b>Validated, stored centrally</div><div class="arrow"></div>
+      <div class="step"><b>4</b>Automated reminders</div><div class="arrow"></div>
+      <div class="step"><b>5</b>Dashboard refreshes</div><div class="arrow"></div>
+      <div class="step"><b>6</b>Weekly digest</div><div class="arrow"></div>
+      <div class="step"><b>7</b>Only exceptions escalated</div>
+    </div>
+
+    <div class="grid-4">
+      <div class="module primary"><div class="n">1</div><div><h4>Meeting &amp; action items</h4><p>Owners, deadlines, history, decision log, notes → proposed tasks with human approval.</p></div></div>
+      <div class="module"><div class="n">2</div><div><h4>Executive dashboard</h4><p>Three KPIs, leadership decision queue, rule-generated insights, data quality.</p></div></div>
+      <div class="module"><div class="n">3</div><div><h4>Finance</h4><p>Actuals, commitments and forecasts kept separate; duplicate-invoice and limit checks.</p></div></div>
+      <div class="module"><div class="n">4</div><div><h4>Recruitment</h4><p>Linked roles, candidates and stages. No ranking or automated hiring decisions.</p></div></div>
+      <div class="module"><div class="n">5</div><div><h4>Self-service</h4><p>Knowledge center and tracked requests for the three topics behind 60% of inquiries.</p></div></div>
+      <div class="module"><div class="n">6</div><div><h4>Data intake</h4><p>Templates, column mapping, validation report, preview, approval, all-or-nothing import.</p></div></div>
+      <div class="module"><div class="n">7</div><div><h4>Operations assistant</h4><p>Sourced answers from predefined queries — no generated SQL, respects roles.</p></div></div>
+      <div class="module"><div class="n">8</div><div><h4>Reporting &amp; automation</h4><p>PDF/Excel/CSV reports, 18 idempotent rules, notification outbox, audit trail.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="kpis">
+  <div class="wrap reveal">
+    <div class="eyebrow">Status-free operations health</div>
+    <h2>Three KPIs leadership can trust without asking for an update</h2>
+    <p class="lede">Every number links to its formula, its parameterized SQL and the exact records behind it. When data is
+      missing the dashboard shows <b>N/A</b> — it never estimates.</p>
+    <div class="grid-3">
+      <div class="card kpi-card"><span class="tag t-fin">Financial visibility</span><h3>Budget Utilization</h3>
+        <div class="f">approved actual spend (FYTD) ÷ approved budget × 100</div>
+        <p>Answers “where are we against the $15M?” and compares it with the time-phased plan. Commitments and forecasts are
+          reported separately, so nothing is double-counted.</p></div>
+      <div class="card kpi-card"><span class="tag t-rec">Recruitment accountability</span><h3>Hiring Exception Rate</h3>
+        <div class="f">open roles with overdue/missing next action ÷ open roles × 100</div>
+        <p>Turns “how is hiring going?” into the specific roles that are stuck and who owns the next step.</p></div>
+      <div class="card kpi-card"><span class="tag t-act">Execution reliability</span><h3>On-Time Completion Rate</h3>
+        <div class="f">items done by deadline ÷ items due in period × 100</div>
+        <p>If commitments from meetings are reliably kept, most status meetings become unnecessary — leadership reviews only
+          the exceptions.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="summary">
+  <div class="wrap reveal">
+    <div class="eyebrow">Deliverable 3</div>
+    <h2>Executive summary for the Director</h2>
+    <div class="summary">
+      <article class="memo">
+        <div class="meta">To: Director of Operations · 179 words · based on case-study facts only</div>
+        <p><b>The #1 bottleneck</b> is fragmented operational information with no standardized intake. The $15 million budget is
+          tracked by email, candidate data for three open roles sits in unlinked spreadsheets, and action items live in meeting
+          notes. As a result, you act as the department's manual information gatekeeper: about 10 hours a week answering routine
+          questions, plus five weekly status meetings held mainly to collect updates.</p>
+        <p><b>Recommendation 1 — Standardize intake and documentation (Days 1–15).</b> Introduce one template per workflow
+          (financial records, requisitions, action items, and vendor-setup, billing-status and system-access requests), name a data
+          owner for each, and publish self-service answers for the three topics behind 60% of inquiries.</p>
+        <p><b>Recommendation 2 — Pilot automated tracking and an Operations Health Dashboard (Days 10–30).</b> Centralize action
+          items with owners and due dates, automate reminders, and report three KPIs — budget utilization, hiring exceptions and
+          on-time completion — so only exceptions reach you.</p>
+        <p><b>Within 30 days</b>, leadership gains self-serve visibility, can retire routine status meetings in favor of a weekly
+          exception summary, and can measure the hours returned to strategic decisions instead of assuming them.</p>
+      </article>
+      <aside class="side">
+        <div class="stat"><b>Week 1</b><span>Confirm workflows, name data owners, approve templates and KPI definitions, capture baselines</span></div>
+        <div class="stat"><b>Week 2</b><span>Central database, action-item workflow, finance and recruitment visibility, dashboard v1</span></div>
+        <div class="stat"><b>Week 3</b><span>Reminder workflows, notification tests, source validation, controlled pilot</span></div>
+        <div class="stat"><b>Week 4</b><span>Training, final SOPs, measure status-checking time against the 10 h baseline, decide meeting cadence</span></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="screens">
+  <div class="wrap reveal">
+    <div class="eyebrow">Inside the tool</div>
+    <h2>Screens</h2>
+    <div class="shots">
+      <figure><img src="assets/command_center.webp" alt="Executive Command Center with three KPI cards, leadership decisions and insights" loading="lazy" width="1600" height="1555">
+        <figcaption>Executive Command Center — KPIs, leadership decision queue and rule-generated insights</figcaption></figure>
+      <figure><img src="assets/meeting_workflow.webp" alt="Meeting and action-item automation page with current and future workflow" loading="lazy" width="1600" height="1277">
+        <figcaption>Meeting &amp; Action-Item Automation — the primary workflow</figcaption></figure>
+      <figure><img src="assets/finance.webp" alt="Finance and budget intelligence page with budget charts" loading="lazy" width="1600" height="1277">
+        <figcaption>Finance &amp; Budget Intelligence — actual vs. plan, exceptions</figcaption></figure>
+    </div>
+    <p class="note">Screens show synthetic demonstration data.</p>
+  </div>
+</section>
+
+<section id="build">
+  <div class="wrap reveal">
+    <div class="eyebrow">How it's built</div>
+    <h2>Engineered to be trusted, not just demoed</h2>
+    <div class="stack">
+      <span>Python</span><span>Streamlit</span><span>SQLAlchemy Core</span><span>SQLite → PostgreSQL</span><span>pandas</span>
+      <span>Plotly</span><span>ReportLab</span><span>openpyxl</span><span>pytest · 96 tests</span><span>GitHub Actions CI</span>
+    </div>
+    <div class="honest">
+      <div class="card"><h3>What it does</h3><ul>
+        <li>Parameterized SQL only; role checks in the pages <i>and</i> the data-access layer</li>
+        <li>Idempotent automation — running it twice creates zero duplicate reminders</li>
+        <li>All-or-nothing imports with row-level validation reports</li>
+        <li>Four-category source registry: case-study fact, internal record, official documentation, simulated data</li>
+        <li>Every page tested for all six roles in both data modes</li>
+      </ul></div>
+      <div class="card"><h3>What it doesn't claim</h3><ul>
+        <li>Roles are simulated — production needs company SSO</li>
+        <li>Notifications go to an in-app outbox; no emails or Teams messages are sent</li>
+        <li>Scheduling needs an external scheduler; the app doesn't run in the background</li>
+        <li>The hosted demo's data resets when the app restarts</li>
+        <li>Time savings are projections until measured in a pilot</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap row">
+    <div><b style="color:#fff">Efficiency Engine</b> — Unified Operations Intelligence &amp; Automation Platform<br>
+      Independent candidate-built proof of concept prepared for a Business Analyst case study.<br>
+      Not an official, approved or endorsed Cushman &amp; Wakefield product.</div>
+    <div>Built by <b style="color:#fff">Shrey Bhatt</b><br>
+      <a href="https://github.com/bshrey0601" target="_blank" rel="noopener">github.com/bshrey0601</a><br>
+      <a href="https://efficiency-engine.streamlit.app" target="_blank" rel="noopener">Live app ↗</a></div>
+  </div>
+</footer>
+
+<script>
+  // Reveal sections on scroll (skipped when the user prefers reduced motion or the API is missing).
+  (function () {
+    var els = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      els.forEach(function (e) { e.classList.add('in'); }); return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
+    }, { threshold: 0.12 });
+    els.forEach(function (e) { io.observe(e); });
+  })();
+</script>
+</body>
+</html>
