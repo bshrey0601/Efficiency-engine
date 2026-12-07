@@ -36,12 +36,20 @@ class Answer:
 
 
 INTENTS: list[tuple[str, list[str], str]] = [
+    ("focus_today", [r"focus (on )?today", r"what should i (focus|work) on", r"priorit", r"start my day", r"morning briefing"], "executive"),
+    ("since_yesterday", [r"since yesterday", r"changed (since )?yesterday", r"overnight", r"today so far"], "executive"),
+    ("meetings_replace", [r"(replace|cancel|skip|eliminate).*meeting", r"meeting.*(replace|async|unnecessary|necess)",
+                          r"which (status )?meetings"], "meetings.read"),
+    ("time_saved", [r"time.*(save|saving|recover)", r"(save|saving|recover).*time", r"how much time", r"\broi\b"], "reports"),
+    ("admin_load", [r"consume.*(time|admin)", r"most (administrative|admin) time", r"which processes", r"time-consuming"], "reports"),
+    ("falling_behind", [r"falling behind", r"\bbehind\b", r"at risk", r"stalled", r"slipping"], "executive"),
+    ("my_approvals", [r"waiting for my approval", r"(my|for) approval", r"approve"], "executive"),
     ("vendor_howto", [r"vendor (setup|set up|onboard)", r"set ?up (a |new )?vendor", r"new vendor", r"add (a )?vendor"], "admin.self_service"),
     ("billing_howto", [r"billing status", r"invoice status", r"been paid", r"status of (my|an|the) (invoice|bill)", r"check .*(bill|invoice|payment)"], "admin.self_service"),
     ("access_howto", [r"system access", r"request access", r"access to (a |the )?(system|tool|application|workspace)", r"permission", r"\blog ?in\b"], "admin.self_service"),
     ("budget_remaining", [r"budget.*(remain|left|available)", r"(remain|left|available).*budget", r"headroom", r"how much .*left"], "finance.read|executive"),
     ("budget_utilization", [r"utili[sz]ation", r"budget.*(used|spent|consum)", r"how much .*(spent|used)", r"spend to date", r"burn"], "finance.read|executive"),
-    ("invoices_attention", [r"invoice", r"approvals?", r"duplicate", r"financial exception", r"finance exception", r"payment"], "finance.read"),
+    ("invoices_attention", [r"invoice", r"transactions?", r"approvals?", r"duplicate", r"financial exception", r"finance exception", r"payment"], "finance.read"),
     ("open_roles", [r"\broles?\b", r"position", r"requisition", r"hiring", r"open jobs?"], "recruitment.read|executive"),
     ("candidate_followups", [r"candidate", r"follow[- ]?ups?", r"interview"], "recruitment.read"),
     ("overdue_actions", [r"overdue", r"\blate\b", r"past due", r"slipp", r"behind"], "meetings.read|executive"),
@@ -52,6 +60,10 @@ INTENTS: list[tuple[str, list[str], str]] = [
 ]
 
 SUGGESTED = [
+    "What should I focus on today?",
+    "What has changed since yesterday?",
+    "Which status meetings could be replaced with asynchronous updates?",
+    "How much time could this automation save?",
     "What is our current budget utilization?",
     "How much budget remains?",
     "Which invoices require attention?",
@@ -304,7 +316,136 @@ def h_access(conn, actor, as_of, explain):
     return _kb(conn, "System Access", "access_howto")
 
 
+def h_focus(conn, actor, as_of, explain):
+    from services import briefing
+
+    b = briefing.build(conn, actor, as_of, _settings(conn), "demo" if "SIM-01" in set(q.sources(conn).source_id) else "factual")
+    if b.priorities.empty:
+        return Answer("focus", "Nothing needs a leadership decision today. " + b.headline, period=f"As of {as_of}")
+    lines = [f"**{b.headline}**", "", "Top priorities (ranked by the transparent Decision Center score):"]
+    for r in b.priorities.itertuples():
+        due = "" if r.due is None or pd.isna(r.due) else f", decide by {r.due:%b %d}"
+        lines.append(f"- **{r.title}** — {r.action} (owner: {r.owner}{due}; score {r.score}, {r.band})")
+    return Answer("focus", "\n".join(lines), sorted(set(b.priorities.source_id.dropna())), f"As of {as_of}",
+                  _fresh(conn, "audit_logs", "logged_at"),
+                  "Score = severity + urgency + impact points; see Decision Center → How items are prioritized." if explain else None)
+
+
+def h_since_yesterday(conn, actor, as_of, explain):
+    from services import briefing, snapshots
+
+    changes = briefing._changes(conn, actor, as_of)
+    s = _settings(conn)
+    start, end = k.reporting_period("Last 30 days", as_of, int(s.get("fiscal_year_start_month", 1)))
+    kpis = k.primary_kpis(conn, actor, as_of, start, end, s)
+    d = snapshots.deltas(conn, as_of, {x.key: x.value for x in kpis})
+    lines = ["**Since yesterday:**"] + [f"- {t}" for _, t in changes]
+    lines.append("")
+    for x in kpis:
+        dd = d.get(x.key, {})
+        lines.append(f"- {x.name}: {x.display}" + ("" if dd.get("delta") is None else f" ({dd['delta']:+.1f} pts vs. yesterday)"))
+    return Answer("since_yesterday", "\n".join(lines), ["kpi_snapshots", "action_items", "audit_logs"],
+                  f"{as_of - timedelta(days=1)} to {as_of}", _fresh(conn, "audit_logs", "logged_at"))
+
+
+def h_meetings_replace(conn, actor, as_of, explain):
+    from services import meeting_insights as mi
+
+    ser = mi.series(conn, actor, as_of)
+    if ser.empty:
+        return Answer("meetings_replace", "No meetings are recorded in the last four weeks. " + config.UNAVAILABLE_MSG,
+                      unavailable=True)
+    rep = mi.replaceable_summary(ser)
+    r = ser[ser.verdict == "Replace with async update"]
+    lines = [f"**{len(r)} recurring meeting(s) could move to asynchronous updates** — {rep['meetings_per_week']:.1f} "
+             f"meetings and {rep['person_hours_per_week']:.1f} person-hours per week (case-study baseline: 5 status meetings/week)."]
+    lines += [f"- {x.title}: {x.occurrences} meeting(s), 0 decisions, {x.person_hours_per_week:.1f} person-hours/week" for x in r.itertuples()]
+    keep = ser[ser.verdict.str.startswith("Keep")]
+    if not keep.empty:
+        lines.append("Keep: " + ", ".join(keep.title) + " (decisions are made there).")
+    return Answer("meetings_replace", "\n".join(lines), ["meetings", "decisions", "action_items"], f"Last 4 weeks to {as_of}",
+                  _fresh(conn, "meetings", "created_at"),
+                  "Rule: status-update meeting with no recorded decisions → replace; ≥ 0.5 decisions per meeting → keep." if explain else None)
+
+
+def h_time_saved(conn, actor, as_of, explain):
+    from services import impact, roi
+
+    logs = impact.director_hours(conn)
+    lines = []
+    if not logs.empty:
+        avg = float(logs.tail(4).hours.mean())
+        lines.append(f"**Measured:** the Director logged {avg:.1f} h/week of routine status checking (last {min(len(logs), 4)} "
+                     f"week(s)) vs. the 10 h/week baseline (CS-01) — {max(0, 10 - avg):.1f} h/week recovered.")
+    else:
+        lines.append("**Not measured yet:** no weekly hours have been logged. Log them in the Automation Impact Tracker.")
+    for name in ("Conservative", "Moderate", "Optimistic"):
+        r = roi.calculate(roi.SCENARIOS[name])
+        lines.append(f"- *Projection — {name}:* {r['total_hours_week']:.1f} h/week ({r['annual_hours']:,.0f} h/year) across "
+                     "the Director and status-meeting attendees")
+    lines.append("Projections use adjustable assumptions (Executive Reporting → Business impact) and are capacity, not cash savings.")
+    return Answer("time_saved", "\n".join(lines), ["CS-01", "CS-04", "ASM-01", "time_logs"], f"As of {as_of}",
+                  calculation="Director hours × reduction % + meetings replaced × duration × attendees, minus the Director's "
+                              "own seat so no hour is counted twice." if explain else None)
+
+
+def h_admin_load(conn, actor, as_of, explain):
+    from services import impact, meeting_insights as mi
+
+    lines = ["**Where routine administrative time goes (from records, last 4 weeks):**"]
+    if can(actor, "meetings.read"):
+        ser = mi.series(conn, actor, as_of)
+        if not ser.empty:
+            st_ = ser[ser.meeting_type == "Status Update"]
+            lines.append(f"- Status-update meetings: {st_.person_hours_per_week.sum():.1f} person-hours/week")
+    adm = q.frame(conn, "SELECT category FROM administrative_requests WHERE submitted_at >= :s", {"s": as_of - timedelta(days=28)})
+    if not adm.empty:
+        for cat, n in adm.category.value_counts().items():
+            lines.append(f"- {cat} requests: {n}")
+    lines.append("- Director's own status-checking time: " + (
+        f"{float(impact.director_hours(conn).tail(4).hours.mean()):.1f} h/week (logged)" if not impact.director_hours(conn).empty
+        else "baseline 10 h/week (CS-01); not yet logged"))
+    lines.append("Time per admin request is not recorded, so request handling time is not estimated.")
+    return Answer("admin_load", "\n".join(lines), ["meetings", "administrative_requests", "CS-01"], f"Last 4 weeks to {as_of}")
+
+
+def h_falling_behind(conn, actor, as_of, explain):
+    s = _settings(conn)
+    act = k.action_exceptions(conn, actor, as_of, s)
+    rec = k.recruitment_exceptions(conn, actor, as_of, s)
+    lines = ["**Falling behind:**"]
+    od = act[act.exception == "Overdue action item"] if not act.empty else act
+    if len(od):
+        lines.append(f"- {len(od)} overdue action item(s): " + ", ".join(od.detail.head(4)))
+    bl = act[act.exception == "Blocked"] if not act.empty else act
+    if len(bl):
+        lines.append(f"- {len(bl)} blocked: " + ", ".join(bl.detail.head(3)))
+    stl = rec[rec.exception.isin(["Overdue next action", "Overdue candidate follow-up", "Stalled candidate", "Outdated requisition"])] if not rec.empty else rec
+    if len(stl):
+        lines.append(f"- {len(stl)} recruitment item(s) stalled or overdue: " + ", ".join(stl.detail.head(3)))
+    if len(lines) == 1:
+        lines.append("- Nothing is overdue, blocked or stalled.")
+    return Answer("falling_behind", "\n".join(lines), sorted(set(pd.concat([act, rec]).source_id.dropna())) if len(act) + len(rec) else [],
+                  f"As of {as_of}", _fresh(conn, "action_items", "last_update_at"))
+
+
+def h_approvals(conn, actor, as_of, explain):
+    from services import decision_center as dc
+
+    items = dc.active(dc.build_items(conn, actor, as_of, _settings(conn)), as_of)
+    need = items[items.severity == "decision"] if not items.empty else items
+    if need.empty:
+        return Answer("my_approvals", "Nothing is waiting for your approval or decision.", period=f"As of {as_of}")
+    lines = [f"**{len(need)} item(s) waiting for your decision or approval:**"]
+    lines += [f"- {r.title} — {r.action}" + ("" if r.due is None or pd.isna(r.due) else f" (by {r.due:%b %d})")
+              for r in need.itertuples()]
+    return Answer("my_approvals", "\n".join(lines), sorted(set(need.source_id.dropna())), f"As of {as_of}")
+
+
 _HANDLERS = {
+    "focus_today": h_focus, "since_yesterday": h_since_yesterday, "meetings_replace": h_meetings_replace,
+    "time_saved": h_time_saved, "admin_load": h_admin_load, "falling_behind": h_falling_behind,
+    "my_approvals": h_approvals,
     "budget_utilization": h_budget_utilization, "budget_remaining": h_budget_remaining,
     "invoices_attention": h_invoices, "open_roles": h_open_roles, "candidate_followups": h_candidates,
     "overdue_actions": h_overdue, "task_owners": h_owners, "director_decisions": h_decisions,

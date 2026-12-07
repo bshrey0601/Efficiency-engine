@@ -72,10 +72,12 @@ def _key(*parts) -> str:
     return "|".join("" if p is None or (isinstance(p, float) and pd.isna(p)) else str(p) for p in parts)
 
 
-def _drafts_from_exceptions(df: pd.DataFrame, rule_id: str, escalate: bool = False) -> list[Draft]:
+def _drafts_from_exceptions(df: pd.DataFrame, rule_id: str, escalate: bool = False,
+                            suppressed: set[str] | None = None) -> list[Draft]:
     out = []
     if df.empty:
         return out
+    suppressed = suppressed or set()
     owner_first = {"ACT-UPCOMING", "ACT-STALE", "ACT-OVERDUE", "REC-INTERVIEW", "REC-FOLLOWUP"}
     for _, e in df[df.rule_id == rule_id].iterrows():
         has_owner = isinstance(e.owner, str) and bool(e.owner.strip())
@@ -86,9 +88,12 @@ def _drafts_from_exceptions(df: pd.DataFrame, rule_id: str, escalate: bool = Fal
         else:
             recipient = e.owner if has_owner else TRIAGE_RECIPIENT
         episode = e.date if e.date is not None and not pd.isna(e.date) else "none"
+        key = _key(rule_id, e.entity_type, e.entity_id, e.exception, episode)
+        if key in suppressed:  # resolved, or deferred to a future date, in the Decision Center
+            continue
         out.append(Draft(
             rule_id=rule_id,
-            dedupe_key=_key(rule_id, e.entity_type, e.entity_id, e.exception, episode),
+            dedupe_key=key,
             entity_type=e.entity_type, entity_id=str(e.entity_id), recipient=recipient,
             subject=f"[{e.severity.upper()}] {e.exception}: {e.entity_id}",
             body=f"{e.detail}\n\nSource record: {e.entity_type} {e.entity_id} (source {e.source_id}). "
@@ -100,13 +105,28 @@ def _drafts_from_exceptions(df: pd.DataFrame, rule_id: str, escalate: bool = Fal
 
 def _evaluate(rule_id: str, ctx: dict) -> tuple[int, list[Draft]]:
     as_of: date = ctx["as_of"]
+    conn = ctx.get("conn")  # the rule's own transaction (set by run_automations)
     module = rule_id.split("-")[0]
+    sup = ctx.get("suppressed", set())
     if module == "FIN":
-        return ctx["n_fin"], _drafts_from_exceptions(ctx["fin"], rule_id)
+        return ctx["n_fin"], _drafts_from_exceptions(ctx["fin"], rule_id, suppressed=sup)
     if module == "REC":
-        return ctx["n_rec"], _drafts_from_exceptions(ctx["rec"], rule_id)
+        return ctx["n_rec"], _drafts_from_exceptions(ctx["rec"], rule_id, suppressed=sup)
     if rule_id in ("ACT-UPCOMING", "ACT-OVERDUE", "ACT-BLOCKED", "ACT-MISSING", "ACT-STALE"):
-        return ctx["n_act"], _drafts_from_exceptions(ctx["act"], rule_id)
+        return ctx["n_act"], _drafts_from_exceptions(ctx["act"], rule_id, suppressed=sup)
+    if rule_id == "OPS-SNAPSHOT":
+        from services import decision_center as dc, snapshots
+
+        written = snapshots.ensure_snapshots_conn(conn, as_of, 14, SYSTEM)
+        registered = dc.register(conn, dc.build_items(conn, SYSTEM, as_of, ctx["settings"]), as_of)
+        return written + registered, []
+    if rule_id == "RPT-DAILY":
+        from services import briefing
+
+        mode = "demo" if ctx.get("is_demo") else "factual"
+        b = briefing.build(conn, SYSTEM, as_of, ctx["settings"], mode)
+        return len(b.priorities), [Draft(rule_id, _key(rule_id, as_of), "briefing", str(as_of), ESCALATION_RECIPIENT,
+                                         f"Morning briefing — {as_of:%a %b %d}", briefing.to_markdown(b), "info")]
     iso = as_of.isocalendar()
     week = f"{iso.year}-W{iso.week:02d}"
     if rule_id == "ACT-WEEKLY":
@@ -123,6 +143,8 @@ def _evaluate(rule_id: str, ctx: dict) -> tuple[int, list[Draft]]:
         lq = ctx["lead"]
         drafts = []
         for _, r in lq.iterrows():
+            if _key(rule_id, r.entity_id, r.due) in sup:
+                continue
             drafts.append(Draft(rule_id, _key(rule_id, r.entity_id, r.due), "leadership_item", str(r.entity_id),
                                 ESCALATION_RECIPIENT, f"Decision required: {r.decision}"[:300],
                                 f"{r.type} · {r.area} · due {r.due or 'not set'}\nWhy: {r.why}\nSource: {r.source_id}",
@@ -151,8 +173,11 @@ def _context(engine: Engine, as_of: date, actor: Actor) -> dict:
         settings = q.get_settings(conn)
         start, end = k.reporting_period("Last 7 days", as_of, int(settings.get("fiscal_year_start_month", 1)))
         items = q.action_items(conn, actor)
+        from services.decision_center import suppressed_keys
+
         return dict(
-            as_of=as_of, settings=settings,
+            as_of=as_of, settings=settings, suppressed=suppressed_keys(conn, as_of),
+            is_demo="SIM-01" in set(q.sources(conn).source_id),
             fin=k.finance_exceptions(conn, actor, as_of, settings),
             rec=k.recruitment_exceptions(conn, actor, as_of, settings),
             act=k.action_exceptions(conn, actor, as_of, settings),
@@ -193,6 +218,7 @@ def run_automations(engine: Engine, as_of: date | None = None, rule_ids: list[st
             result.attempts = attempt
             try:
                 with engine.begin() as conn:
+                    ctx["conn"] = conn
                     processed, drafts = _evaluate(rid, ctx)
                     created = suppressed = 0
                     for d in drafts:

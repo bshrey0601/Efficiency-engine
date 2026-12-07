@@ -7,7 +7,7 @@ import streamlit as st
 from database import queries as q
 from modules import charts, ui
 from modules.shell import context, flash
-from services import config
+from services import config, self_service
 from services.authentication import can
 
 FORM_HELP = {
@@ -29,7 +29,10 @@ def render() -> None:
     if not ui.guard(ctx, "self_service"):
         return
     a = ctx.actor
-    tabs = st.tabs(["Knowledge center", "Submit a request", "Track a request", "Request queue", "Feedback"])
+    tabs = st.tabs(["Check a status now", "Knowledge center", "Submit a request", "Track a request", "Request queue", "Feedback"])
+    with tabs[0]:
+        _status_now(ctx)
+    tabs = tabs[1:]
 
     with tabs[0]:
         c1, c2 = st.columns([2, 1])
@@ -49,6 +52,17 @@ def render() -> None:
                 st.caption(f"Type: {r.article_type} · Status: {r.approval_status} · Process owner: {r.process_owner} · "
                            f"Revised {pd.Timestamp(r.revision_date):%b %d, %Y} · Source link: {r.source_link} · Source ID {r.source_id}")
                 st.caption(f"Escalation: {r.escalation_path}")
+                f1, f2, _ = st.columns([1, 1, 3])
+                if f1.button("This answered my question", key=f"kb_yes_{r.article_id}", icon=":material/thumb_up:"):
+                    with ctx.engine.begin() as conn:
+                        self_service.log(conn, a, "kb_article", r.category, "answered", str(r.article_id))
+                    flash("Thanks — recorded as resolved through self-service.")
+                    st.rerun()
+                if f2.button("Didn't help", key=f"kb_no_{r.article_id}", icon=":material/thumb_down:"):
+                    with ctx.engine.begin() as conn:
+                        self_service.log(conn, a, "kb_article", r.category, "not_answered", str(r.article_id))
+                    flash("Thanks — use 'Submit a request' and the gap will be reviewed.", "warning")
+                    st.rerun()
 
     with tabs[1]:
         cat = st.segmented_control("Request type", config.ADMIN_CATEGORIES, default="Vendor Setup", key="adm_form_cat")
@@ -148,3 +162,40 @@ def render() -> None:
                     st.rerun()
                 except ValueError as e:
                     st.error(str(e))
+
+
+def _status_now(ctx) -> None:
+    a = ctx.actor
+    st.markdown("Get an answer from the live records instead of emailing someone. Lookups return **status only** — "
+                "no amounts or other records.")
+    c1, c2 = st.columns(2)
+    with c1, st.form("ss_invoice"):
+        st.markdown("**Billing status — where is my invoice?**")
+        ref = st.text_input("Invoice reference", placeholder="e.g. INV-ACM-2201")
+        if st.form_submit_button("Check invoice", type="primary", icon=":material/receipt_long:"):
+            try:
+                with ctx.engine.begin() as conn:
+                    res = self_service.invoice_status(conn, a, ref)
+                if res is None:
+                    st.warning("No invoice with that reference is recorded. Check the reference or submit a Billing Status request.")
+                else:
+                    st.success(f"**{res['invoice_ref']}** ({res['vendor'] or 'vendor not recorded'}): {res['meaning']}")
+                    st.caption(f"Approval: {res['approval_status']} · Payment: {res['payment_status']} · last updated "
+                               f"{pd.Timestamp(res['last_updated']):%b %d, %Y %H:%M}")
+            except ValueError as e:
+                st.error(str(e))
+    with c2, st.form("ss_vendor"):
+        st.markdown("**Vendor setup — is my vendor set up?**")
+        name = st.text_input("Vendor name", placeholder="e.g. Juniper")
+        if st.form_submit_button("Check vendor", type="primary", icon=":material/storefront:"):
+            try:
+                with ctx.engine.begin() as conn:
+                    res = self_service.vendor_status(conn, a, name)
+                if not res:
+                    st.warning("No matching vendor. Submit a Vendor Setup request to start setup.")
+                for v in res:
+                    st.success(f"**{v['name']}** — {v['status']}")
+            except ValueError as e:
+                st.error(str(e))
+    st.caption("System access: track an existing request with its ID in 'Track a request'. Every lookup is counted "
+               "toward the self-service deflection rate in the Automation Impact Tracker.")

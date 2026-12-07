@@ -27,23 +27,29 @@ SCOPES = {
     "automation.run": "Run automations and manage the outbox",
     "audit": "Data sources and audit trail",
     "settings": "Settings and administration",
+    "decisions.manage": "Acknowledge, assign, defer or resolve leadership items",
+    "meetings.self_update": "Submit asynchronous updates on one's own action items",
 }
 
 ROLE_SCOPES: dict[str, set[str]] = {
     "Director of Operations": set(SCOPES) - {"settings"},
     "Finance Analyst": {"executive", "finance.read", "finance.write", "meetings.read", "admin.self_service",
-                        "intake", "assistant", "reports", "audit"},
+                        "intake", "assistant", "reports", "audit", "meetings.self_update"},
     "Recruitment Specialist": {"recruitment.read", "recruitment.write", "meetings.read", "admin.self_service",
-                               "intake", "assistant"},
+                               "intake", "assistant", "meetings.self_update"},
     "Operations Coordinator": {"executive", "meetings.read", "meetings.write", "admin.self_service", "admin.queue",
-                               "intake", "assistant", "reports", "automation.run", "audit"},
-    "Employee": {"admin.self_service", "assistant"},
+                               "intake", "assistant", "reports", "automation.run", "audit", "meetings.self_update"},
+    "Employee": {"admin.self_service", "assistant", "meetings.self_update"},
     "Administrator": set(SCOPES),
 }
 ROLE_NAMES = list(ROLE_SCOPES)
 
 # Which scope a page requires.
 PAGE_SCOPES = {
+    "briefing": "executive",
+    "decisions": "executive",
+    "my_updates": "meetings.self_update",
+    "impact": "reports",
     "executive": "executive",
     "finance": "finance.read",
     "recruitment": "recruitment.read",

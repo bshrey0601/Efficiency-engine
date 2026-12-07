@@ -9,7 +9,7 @@ import streamlit as st
 from database import queries as q
 from modules import charts, ui
 from modules.shell import context, flash
-from services import config, kpi_engine as k
+from services import config, forecasting, kpi_engine as k
 from services.authentication import can
 
 
@@ -86,7 +86,11 @@ def render() -> None:
         if appr:
             view = view[view.approval_status.isin(appr)]
 
-    tabs = st.tabs(["Records", "Category breakdown", "Add record", "Edit record", "Outstanding invoices", "Exceptions", "Export"])
+    tabs = st.tabs(["Forecast & scenarios", "Records", "Category breakdown", "Add record", "Edit record", "Outstanding invoices",
+                    "Exceptions", "Export"])
+    with tabs[0]:
+        _forecast_tab(ctx)
+    tabs = tabs[1:]
     with tabs[0]:
         if view.empty:
             ui.empty("No financial records match these filters." if not tx_all.empty else config.UNAVAILABLE_MSG)
@@ -191,3 +195,50 @@ def render() -> None:
             c2.download_button("Download Excel summary", _excel(view, summary), f"financial_summary_{ctx.as_of}.xlsx",
                                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="fin_dl_x",
                                icon=":material/table_view:")
+
+
+def _forecast_tab(ctx) -> None:
+    import plotly.graph_objects as go
+
+    st.caption("Transparent projections of year-end spend — formulas shown, no black-box model. Projections are "
+               "estimates, not results.")
+    scen = st.slider("Scenario: change in future monthly spend", -30, 30, 0, step=5, format="%d%%", key="fc_scen",
+                     help="Applied to the remaining months in the run-rate, plan and forecast methods.")
+    with ctx.engine.connect() as conn:
+        f = forecasting.forecast(conn, ctx.actor, ctx.as_of, ctx.settings, float(scen))
+    if not f["sufficient"]:
+        ui.empty(f["warning_text"])
+        return
+    {"critical": st.error, "warning": st.warning, "good": st.success}.get(f["warning"], st.info)(f["warning_text"])
+    cols = st.columns(len(f["methods"]))
+    for col, m_ in zip(cols, f["methods"]):
+        col.metric(m_["method"], k.money(m_["projected"]), f"{m_['variance'] / 1e6:+.2f}M vs budget", delta_color="inverse",
+                   help=m_["formula"] + " — " + m_["note"])
+    c = st.columns(3)
+    c[0].metric("Burn rate (last 3 months)", k.money(f["burn_rate"]) + "/mo")
+    c[1].metric("Spending trend", "N/A" if f["trend"] is None else f"{f['trend']:+.1f}%",
+                help="Last 3 complete months vs. the 3 before.")
+    c[2].metric("Months remaining", f"{f['months_left']:.2f}")
+    paths = forecasting.projection_paths(f)
+    fig = go.Figure()
+    act = paths[paths.series == "Actual (cumulative)"]
+    fig.add_scatter(x=act.x, y=act.y, name="Actual (cumulative)", mode="lines+markers", line=dict(color=config.SERIES[0], width=2.5),
+                    marker=dict(size=7), hovertemplate="%{x|%b %d}: %{y:$,.0f}")
+    styles = {"A. Run-rate": ("dash", config.SERIES[1]), "B. Plan": ("dot", "rgba(138,148,166,.9)"),
+              "C. Obligations floor": ("dashdot", config.SERIES[2]), "D. Forecast records": ("longdash", "#7C5CBF")}
+    for name, g in paths[paths.series != "Actual (cumulative)"].groupby("series"):
+        dash, color = styles.get(name, ("dash", "gray"))
+        fig.add_scatter(x=g.x, y=g.y, name=name, mode="lines", line=dict(color=color, width=2, dash=dash),
+                        hovertemplate="%{x|%b %d}: %{y:$,.0f}")
+    fig.add_hline(y=f["approved"], line=dict(color=config.STATUS_COLORS["critical"], width=1, dash="dot"),
+                  annotation_text=f"Approved budget {k.money(f['approved'])}", annotation_position="top left")
+    st.plotly_chart(charts._layout(fig, 340, yfmt="$,.2s"), key="fc_chart")
+    st.dataframe(pd.DataFrame(f["methods"]).assign(
+        projected=lambda d: d.projected.round(0), variance=lambda d: d.variance.round(0), pct=lambda d: d.pct.round(1)),
+        hide_index=True, key="fc_tbl", column_config={**ui.money_cols("projected", "variance"),
+                                                     "pct": st.column_config.NumberColumn("% of budget", format="%.1f%%"),
+                                                     "scenario_applies": st.column_config.CheckboxColumn("scenario applies")})
+    with st.expander("Assumptions and method", icon=":material/info:"):
+        st.markdown("\n".join(f"- {x}" for x in f["assumptions"]))
+        st.markdown(f"- Requires at least {forecasting.MIN_MONTHS} complete months of approved actuals; "
+                    f"{f['complete_months']} available.")

@@ -60,12 +60,66 @@ CREATE TABLE departments (
 	UNIQUE (name)
 );
 
+CREATE TABLE exception_states (
+	exception_key VARCHAR(240) NOT NULL, 
+	title VARCHAR(300), 
+	area VARCHAR(40), 
+	first_seen DATE NOT NULL, 
+	status VARCHAR(20) NOT NULL, 
+	assigned_to VARCHAR(120), 
+	deferred_until DATE, 
+	note TEXT, 
+	updated_at DATETIME, 
+	updated_by VARCHAR(120), 
+	resolved_at DATETIME, 
+	PRIMARY KEY (exception_key), 
+	CONSTRAINT ck_exc_status CHECK (status IN ('Open', 'Acknowledged', 'Assigned', 'Deferred', 'Resolved'))
+);
+
+CREATE TABLE kpi_snapshots (
+	snapshot_id INTEGER NOT NULL, 
+	snapshot_date DATE NOT NULL, 
+	kpi_key VARCHAR(20) NOT NULL, 
+	value NUMERIC(9, 3), 
+	numerator NUMERIC(16, 2), 
+	denominator NUMERIC(16, 2), 
+	status VARCHAR(20), 
+	basis VARCHAR(30) NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	PRIMARY KEY (snapshot_id), 
+	CONSTRAINT uq_snapshot_day_kpi UNIQUE (snapshot_date, kpi_key)
+);
+
 CREATE TABLE roles (
 	role_id INTEGER NOT NULL, 
 	role_name VARCHAR(64) NOT NULL, 
 	description TEXT, 
 	PRIMARY KEY (role_id), 
 	UNIQUE (role_name)
+);
+
+CREATE TABLE self_service_events (
+	event_id INTEGER NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	actor VARCHAR(120), 
+	channel VARCHAR(40) NOT NULL, 
+	category VARCHAR(40), 
+	outcome VARCHAR(20) NOT NULL, 
+	reference VARCHAR(120), 
+	PRIMARY KEY (event_id)
+);
+
+CREATE TABLE time_logs (
+	log_id INTEGER NOT NULL, 
+	week_start DATE NOT NULL, 
+	measure VARCHAR(60) NOT NULL, 
+	value NUMERIC(8, 2) NOT NULL, 
+	note TEXT, 
+	entered_by VARCHAR(120), 
+	entered_at DATETIME NOT NULL, 
+	PRIMARY KEY (log_id), 
+	CONSTRAINT uq_time_log_week_measure UNIQUE (week_start, measure), 
+	CONSTRAINT ck_time_log_nonneg CHECK (value >= 0)
 );
 
 CREATE TABLE administrative_requests (
@@ -126,6 +180,22 @@ CREATE TABLE candidates (
 	notes TEXT, 
 	PRIMARY KEY (candidate_id), 
 	FOREIGN KEY(source_id) REFERENCES data_sources (source_id)
+);
+
+CREATE TABLE exception_events (
+	event_id INTEGER NOT NULL, 
+	exception_key VARCHAR(240) NOT NULL, 
+	action VARCHAR(20) NOT NULL, 
+	from_status VARCHAR(20), 
+	to_status VARCHAR(20) NOT NULL, 
+	assigned_to VARCHAR(120), 
+	deferred_until DATE, 
+	note TEXT, 
+	actor VARCHAR(120), 
+	role VARCHAR(60), 
+	created_at DATETIME NOT NULL, 
+	PRIMARY KEY (event_id), 
+	FOREIGN KEY(exception_key) REFERENCES exception_states (exception_key)
 );
 
 CREATE TABLE import_history (
@@ -364,9 +434,9 @@ CREATE TABLE financial_transactions (
 	FOREIGN KEY(source_id) REFERENCES data_sources (source_id)
 );
 
-CREATE INDEX ix_txn_date ON financial_transactions (txn_date);
-
 CREATE INDEX ix_txn_vendor_invoice ON financial_transactions (vendor_id, invoice_ref);
+
+CREATE INDEX ix_txn_date ON financial_transactions (txn_date);
 
 CREATE TABLE meeting_notes (
 	note_id INTEGER NOT NULL, 

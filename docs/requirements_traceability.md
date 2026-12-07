@@ -46,7 +46,7 @@
 | 15 | Unauthorized users cannot access restricted records | `test_kpis.py::test_ac15_*`, `test_recruitment.py` scope test |
 | 16 | Missing information shows as unavailable | `test_kpis.py::test_ac16_*` |
 | 17 | Demo data is distinguished from verified information | `test_kpis.py::test_ac17_*` |
-| 18 | Every implemented page and button works | `test_app_pages.py` (12 pages × 6 roles, both modes, button/form interactions) |
+| 18 | Every implemented page and button works | `test_app_pages.py` (16 pages × 6 roles, both modes, button/form interactions); `test_upgrades.py` (Director-experience features) |
 | 19 | The app starts using the documented instructions | `test_app_pages.py::test_ac19_*` |
 | 20 | Sensitive information is excluded from the public repository | `test_repository_hygiene.py` |
 

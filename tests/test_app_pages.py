@@ -10,7 +10,7 @@ from streamlit.testing.v1 import AppTest
 from services.authentication import ROLE_NAMES
 
 ROOT = Path(__file__).resolve().parent.parent
-MODULES = ["executive_dashboard", "finance", "recruitment", "meetings", "administration", "data_intake", "assistant",
+MODULES = ["director_briefing", "decisions", "my_updates", "impact_tracker", "executive_dashboard", "finance", "recruitment", "meetings", "administration", "data_intake", "assistant",
            "reporting", "automation_center", "audit_trail", "settings_admin", "about"]
 
 HARNESS = """
@@ -67,7 +67,10 @@ def test_run_automation_now_button_creates_outbox_entries(urls):
 
 def test_assistant_suggestion_button_answers(urls):
     at = _app(urls, "assistant").run()
-    at.button(key="as_s_5").click().run()  # "Which action items are overdue?"
+    from services.assistant import SUGGESTED
+
+    idx = SUGGESTED.index("Which action items are overdue?")
+    at.button(key=f"as_s_{idx}").click().run()
     assert not at.exception
     assert any("overdue" in m.value.lower() for m in at.markdown)
 

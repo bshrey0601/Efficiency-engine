@@ -272,6 +272,44 @@ Cost centers / teams used for filtering.
 
 Unique: (name)
 
+## `exception_events`
+
+Append-only history of every Decision Center action, with actor, role and reason.
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| event_id | INTEGER | no | PK |
+| exception_key | VARCHAR(240) | no | FK → exception_states.exception_key |
+| action | VARCHAR(20) | no |  |
+| from_status | VARCHAR(20) | yes |  |
+| to_status | VARCHAR(20) | no |  |
+| assigned_to | VARCHAR(120) | yes |  |
+| deferred_until | DATE | yes |  |
+| note | TEXT | yes |  |
+| actor | VARCHAR(120) | yes |  |
+| role | VARCHAR(60) | yes |  |
+| created_at | DATETIME | no |  |
+
+## `exception_states`
+
+Decision Center register: lifecycle state (Open, Acknowledged, Assigned, Deferred, Resolved) of each leadership item, keyed like the notification dedupe key.
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| exception_key | VARCHAR(240) | no | PK |
+| title | VARCHAR(300) | yes |  |
+| area | VARCHAR(40) | yes |  |
+| first_seen | DATE | no |  |
+| status | VARCHAR(20) | no |  |
+| assigned_to | VARCHAR(120) | yes |  |
+| deferred_until | DATE | yes |  |
+| note | TEXT | yes |  |
+| updated_at | DATETIME | yes |  |
+| updated_by | VARCHAR(120) | yes |  |
+| resolved_at | DATETIME | yes |  |
+
+Checks: `status IN ('Open', 'Acknowledged', 'Assigned', 'Deferred', 'Resolved')`
+
 ## `financial_transactions`
 
 Actual expenditure, commitments (POs) and forecasts — kept separate to prevent double counting.
@@ -336,6 +374,24 @@ FAQs, proposed SOP templates and escalation paths.
 | source_link | TEXT | yes |  |
 | approval_status | VARCHAR(120) | no |  |
 | source_id | VARCHAR(40) | no | FK → data_sources.source_id |
+
+## `kpi_snapshots`
+
+One row per KPI per day. Today's row is 'live'; earlier days back-filled from dated records are 'recomputed'. Powers 'vs. yesterday' deltas and sparklines.
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| snapshot_id | INTEGER | no | PK |
+| snapshot_date | DATE | no |  |
+| kpi_key | VARCHAR(20) | no |  |
+| value | NUMERIC(9, 3) | yes |  |
+| numerator | NUMERIC(16, 2) | yes |  |
+| denominator | NUMERIC(16, 2) | yes |  |
+| status | VARCHAR(20) | yes |  |
+| basis | VARCHAR(30) | no |  |
+| created_at | DATETIME | no |  |
+
+Unique: (snapshot_date, kpi_key)
 
 ## `meeting_notes`
 
@@ -427,6 +483,38 @@ Role catalogue for role-based access control.
 | description | TEXT | yes |  |
 
 Unique: (role_name)
+
+## `self_service_events`
+
+Self-service lookups and knowledge-article feedback, used for the deflection rate.
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| event_id | INTEGER | no | PK |
+| created_at | DATETIME | no |  |
+| actor | VARCHAR(120) | yes |  |
+| channel | VARCHAR(40) | no |  |
+| category | VARCHAR(40) | yes |  |
+| outcome | VARCHAR(20) | no |  |
+| reference | VARCHAR(120) | yes |  |
+
+## `time_logs`
+
+Weekly values a person enters (for example the Director's routine status-checking hours) so impact is measured, not assumed.
+
+| Column | Type | Null | Key / constraint |
+|---|---|---|---|
+| log_id | INTEGER | no | PK |
+| week_start | DATE | no |  |
+| measure | VARCHAR(60) | no |  |
+| value | NUMERIC(8, 2) | no |  |
+| note | TEXT | yes |  |
+| entered_by | VARCHAR(120) | yes |  |
+| entered_at | DATETIME | no |  |
+
+Checks: `value >= 0`
+
+Unique: (week_start, measure)
 
 ## `users`
 

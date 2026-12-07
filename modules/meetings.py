@@ -9,7 +9,7 @@ import streamlit as st
 from database import queries as q
 from modules import charts, ui
 from modules.shell import context, flash
-from services import config, kpi_engine as k, note_extraction as ne
+from services import config, kpi_engine as k, meeting_insights as mi, note_extraction as ne
 from services.authentication import can
 from services.automation import run_automations
 
@@ -62,8 +62,14 @@ def render() -> None:
     c[5].metric("Status meetings this week", support.get("status_meetings_this_week", 0), help="Case-study baseline: 5/week (CS-04)")
     ui.lineage(kpi, "mtg_kpi")
 
-    tabs = st.tabs(["Action items", "Update progress", "New meeting", "New action item", "Extract from notes",
-                    "Decision log", "Reminders & escalations", "Meeting records", "History"])
+    tabs = st.tabs(["Meeting necessity", "Pre-meeting brief", "Action items", "Update progress", "New meeting",
+                    "New action item", "Extract from notes", "Decision log", "Reminders & escalations", "Meeting records",
+                    "History"])
+    with tabs[0]:
+        _necessity_tab(ctx)
+    with tabs[1]:
+        _brief_tab(ctx)
+    tabs = tabs[2:]
 
     with tabs[0]:
         if items.empty:
@@ -309,3 +315,75 @@ def render() -> None:
             hist = q.action_history(conn, a)
         st.caption("Every status, owner and date change is kept, so progress can be reviewed without a meeting.")
         st.dataframe(hist.head(300), hide_index=True, key="mtg_hist", height=320)
+
+
+def _necessity_tab(ctx) -> None:
+    import plotly.graph_objects as go
+
+    from modules import charts
+
+    with ctx.engine.connect() as conn:
+        ser = mi.series(conn, ctx.actor, ctx.as_of)
+    if ser.empty:
+        ui.empty("No meetings recorded in the last four weeks.")
+        return
+    rep = mi.replaceable_summary(ser)
+    c = st.columns(3)
+    c[0].metric("Status meetings that could go async", f"{rep['meetings_per_week']:.1f} / week",
+                help="Case-study baseline: 5 status meetings per week (CS-04).")
+    c[1].metric("Person-hours in those meetings", f"{rep['person_hours_per_week']:.1f} / week",
+                help="Duration × attendees, from meeting records.")
+    c[2].metric("Meeting series reviewed", len(ser))
+    st.caption("Rules: a status-update meeting with no decisions recorded → replace with asynchronous updates; "
+               "≥ 0.5 decisions per meeting or a decision review → keep; otherwise shorten or merge. Evidence is from the "
+               "last 4 weeks of records" + (" (synthetic in demo mode)." if ctx.is_demo else "."))
+    color = {"Replace with async update": config.STATUS_COLORS["warning"], "Keep — decision forum": config.STATUS_COLORS["good"],
+             "Shorten or merge": config.STATUS_COLORS["neutral"]}
+    sr = ser.sort_values("person_hours_per_week")
+    fig = go.Figure(go.Bar(x=sr.person_hours_per_week, y=sr.title, orientation="h",
+                           marker=dict(color=[color[v] for v in sr.verdict], cornerradius=4),
+                           text=[f"{v} · {h:.1f} ph/wk" for v, h in zip(sr.verdict, sr.person_hours_per_week)],
+                           textposition="outside", cliponaxis=False,
+                           hovertemplate="%{y}: %{x:.1f} person-hours/week<extra></extra>"))
+    fig = charts._layout(fig, max(240, 42 * len(sr) + 40), legend=False)
+    fig.update_xaxes(title="person-hours per week", showgrid=True, gridcolor="rgba(138,148,166,0.18)")
+    st.plotly_chart(fig, key="mtg_nec_chart")
+    st.dataframe(ser, hide_index=True, key="mtg_nec_tbl", column_config={
+        "per_week": st.column_config.NumberColumn("per week", format="%.1f"),
+        "avg_minutes": st.column_config.NumberColumn("avg minutes", format="%.0f"),
+        "avg_attendees": st.column_config.NumberColumn("avg attendees", format="%.1f"),
+        "person_hours_per_week": st.column_config.NumberColumn("person-hours / week", format="%.1f"),
+        "decisions_per_meeting": st.column_config.NumberColumn("decisions / meeting", format="%.2f")})
+
+
+def _brief_tab(ctx) -> None:
+    from services.authentication import can
+
+    with ctx.engine.connect() as conn:
+        ser = mi.series(conn, ctx.actor, ctx.as_of)
+    if ser.empty:
+        ui.empty("No recurring meetings recorded.")
+        return
+    title = st.selectbox("Meeting", ser.title, key="mtg_brief_sel")
+    with ctx.engine.connect() as conn:
+        b = mi.pre_meeting_brief(conn, ctx.actor, title, ctx.as_of)
+    (st.success if b["can_skip"] else st.info)(b["recommendation"])
+    c = st.columns(4)
+    c[0].metric("Open items", len(b["open_items"]))
+    c[1].metric("Blocked", len(b["blocked"]))
+    c[2].metric("Awaiting decision", len(b["pending_decisions"]))
+    c[3].metric("No update since last meeting", len(b["no_update"]))
+    st.markdown("**Agenda — exceptions only**")
+    st.markdown("\n".join(f"- {x}" for x in b["agenda"]) or "- Nothing needs live discussion.")
+    if not b["open_items"].empty:
+        st.dataframe(b["open_items"][["action_id", "title", "owner", "status", "due_date", "overdue", "checked_in"]],
+                     hide_index=True, key="mtg_brief_tbl", column_config={"due_date": st.column_config.DateColumn("due")})
+    d1, d2 = st.columns(2)
+    d1.download_button("Download brief", mi.brief_markdown(b).encode(), f"pre_meeting_brief_{ctx.as_of}.md",
+                       mime="text/markdown", key="mtg_brief_dl", icon=":material/download:")
+    if can(ctx.actor, "meetings.write") and not b["no_update"].empty:
+        if d2.button(f"Request async updates from {b['no_update'].owner.fillna('unassigned').nunique()} owner(s)",
+                     key="mtg_req_upd", icon=":material/send:"):
+            created, suppressed = mi.request_updates(ctx.engine, ctx.actor, title, ctx.as_of)
+            flash(f"{created} update request(s) added to the outbox; {suppressed} already sent today.")
+            st.rerun()

@@ -232,6 +232,7 @@ DEFAULT_SETTINGS = {
     "actions.upcoming_days": (3, "int", "Days before a due date at which an owner reminder is prepared."),
     "actions.stale_days": (7, "int", "Days without a status update before an open task is treated as stale."),
     "fiscal_year_start_month": (1, "int", "First month of the fiscal year. The case study does not state the fiscal calendar."),
+    "director.display_name": ("", "str", "Optional name used in the briefing greeting. Leave blank for shared or public deployments."),
     "routing.Vendor Setup": ("Vendor Management (process owner to be confirmed)", "str", "Default owner for vendor setup requests."),
     "routing.Billing Status": ("Finance Operations (process owner to be confirmed)", "str", "Default owner for billing status requests."),
     "routing.System Access": ("IT Service Desk (process owner to be confirmed)", "str", "Default owner for system access requests."),

@@ -17,7 +17,7 @@ flowchart TD
 
 | Layer | Code | Notes |
 |---|---|---|
-| Interface | `app.py`, `modules/*.py`, `assets/styles.css` | Streamlit `st.navigation` with 12 pages. Pages contain no SQL. |
+| Interface | `app.py`, `modules/*.py`, `assets/styles.css` | Streamlit `st.navigation` with 16 pages in 5 sections; role-based landing page. Pages contain no SQL. |
 | Access control | `services/authentication.py` | Role → scope matrix. Checked in pages **and** in `database/queries.py`. Roles are simulated in the demo. |
 | Data access | `database/queries.py` | Parameterized SQL only (`text()` bind parameters / SQLAlchemy Core). Every write is audited in the same transaction. |
 | Business logic | `services/kpi_engine.py`, `services/validation.py`, `services/roi.py`, `services/note_extraction.py` | Pure functions over a connection — unit-testable without the UI. |

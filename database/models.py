@@ -393,3 +393,77 @@ application_settings = Table(
     Column("updated_at", DateTime),
     Column("updated_by", String(120)),
 )
+
+
+# ---------------------------------------------------------------------------
+# Upgrade (Dec 2026): KPI history, exception lifecycle, impact measurement
+# New tables only — create_all() adds them to existing databases safely.
+# ---------------------------------------------------------------------------
+kpi_snapshots = Table(
+    "kpi_snapshots", metadata,
+    Column("snapshot_id", Integer, primary_key=True),
+    Column("snapshot_date", Date, nullable=False),
+    Column("kpi_key", String(20), nullable=False),
+    Column("value", Numeric(9, 3, asdecimal=False)),
+    Column("numerator", Numeric(16, 2, asdecimal=False)),
+    Column("denominator", Numeric(16, 2, asdecimal=False)),
+    Column("status", String(20)),
+    Column("basis", String(30), nullable=False),  # live | recomputed
+    Column("created_at", DateTime, nullable=False),
+    UniqueConstraint("snapshot_date", "kpi_key", name="uq_snapshot_day_kpi"),
+)
+
+exception_states = Table(
+    "exception_states", metadata,
+    Column("exception_key", String(240), primary_key=True),
+    Column("title", String(300)),
+    Column("area", String(40)),
+    Column("first_seen", Date, nullable=False),
+    Column("status", String(20), nullable=False, default="Open"),
+    Column("assigned_to", String(120)),
+    Column("deferred_until", Date),
+    Column("note", Text),
+    Column("updated_at", DateTime),
+    Column("updated_by", String(120)),
+    Column("resolved_at", DateTime),
+    CheckConstraint(_in("status", ["Open", "Acknowledged", "Assigned", "Deferred", "Resolved"]), name="ck_exc_status"),
+)
+
+exception_events = Table(
+    "exception_events", metadata,
+    Column("event_id", Integer, primary_key=True),
+    Column("exception_key", String(240), ForeignKey("exception_states.exception_key"), nullable=False),
+    Column("action", String(20), nullable=False),
+    Column("from_status", String(20)),
+    Column("to_status", String(20), nullable=False),
+    Column("assigned_to", String(120)),
+    Column("deferred_until", Date),
+    Column("note", Text),
+    Column("actor", String(120)),
+    Column("role", String(60)),
+    Column("created_at", DateTime, nullable=False),
+)
+
+time_logs = Table(
+    "time_logs", metadata,
+    Column("log_id", Integer, primary_key=True),
+    Column("week_start", Date, nullable=False),
+    Column("measure", String(60), nullable=False),
+    Column("value", Numeric(8, 2, asdecimal=False), nullable=False),
+    Column("note", Text),
+    Column("entered_by", String(120)),
+    Column("entered_at", DateTime, nullable=False),
+    UniqueConstraint("week_start", "measure", name="uq_time_log_week_measure"),
+    CheckConstraint("value >= 0", name="ck_time_log_nonneg"),
+)
+
+self_service_events = Table(
+    "self_service_events", metadata,
+    Column("event_id", Integer, primary_key=True),
+    Column("created_at", DateTime, nullable=False),
+    Column("actor", String(120)),
+    Column("channel", String(40), nullable=False),   # billing_lookup | vendor_lookup | request_lookup | kb_article
+    Column("category", String(40)),
+    Column("outcome", String(20), nullable=False),   # answered | not_found | not_answered
+    Column("reference", String(120)),
+)

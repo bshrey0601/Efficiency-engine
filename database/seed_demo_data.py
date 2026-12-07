@@ -92,6 +92,10 @@ AUTOMATION_RULES = [
      "Required fields missing in any operational table", "Daily"),
     ("RPT-WEEKLY", "Weekly executive summary", "Reporting", "Standardized summary replaces ad-hoc status requests.",
      "Once per ISO week", "Weekly"),
+    ("RPT-DAILY", "Director morning briefing", "Reporting", "A 60-second briefing generated from the records each day.",
+     "Once per business date", "Daily"),
+    ("OPS-SNAPSHOT", "Daily operations snapshot", "Data", "Keeps KPI history for day-over-day deltas and registers open exceptions for resolution tracking.",
+     "Once per business date", "Daily"),
 ]
 
 
@@ -201,7 +205,9 @@ def _seed_reference(conn, mode: str, as_of: date) -> None:
     conn.execute(insert(m.application_settings), [
         dict(key=k, value=str(v), value_type=t, description=d, is_assumption=True, updated_at=now, updated_by="seed")
         for k, (v, t, d) in config.DEFAULT_SETTINGS.items()
-    ])
+    ] + [dict(key="system.seed_date", value=as_of.isoformat(), value_type="str",
+              description="Business date the seed data was generated for (demo data is regenerated when this is not today).",
+              is_assumption=False, updated_at=now, updated_by="seed")])
     conn.execute(insert(m.automation_rules), [
         dict(rule_id=r, name=n, module=mod, purpose=p, trigger_condition=t, frequency=f, enabled=True)
         for r, n, mod, p, t, f in AUTOMATION_RULES

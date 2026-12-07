@@ -65,6 +65,7 @@ Used only for technical and platform documentation — never as evidence for pri
 | `actions.upcoming_days` = 3 | Days before a due date at which an owner reminder is prepared. | Settings & Administration |
 | `actions.stale_days` = 7 | Days without a status update before an open task is treated as stale. | Settings & Administration |
 | `fiscal_year_start_month` = 1 | First month of the fiscal year. The case study does not state the fiscal calendar. | Settings & Administration |
+| `director.display_name` =  | Optional name used in the briefing greeting. Leave blank for shared or public deployments. | Settings & Administration |
 | `routing.Vendor Setup` = Vendor Management (process owner to be confirmed) | Default owner for vendor setup requests. | Settings & Administration |
 | `routing.Billing Status` = Finance Operations (process owner to be confirmed) | Default owner for billing status requests. | Settings & Administration |
 | `routing.System Access` = IT Service Desk (process owner to be confirmed) | Default owner for system access requests. | Settings & Administration |
@@ -95,3 +96,5 @@ Used only for technical and platform documentation — never as evidence for pri
 | LEAD-QUEUE | Leadership decision queue | Pending decisions, leadership-flagged tasks and hiring decisions |
 | DQ-VALIDATE | Data-quality validation | Required fields missing in any operational table |
 | RPT-WEEKLY | Weekly executive summary | Once per ISO week |
+| RPT-DAILY | Director morning briefing | Once per business date |
+| OPS-SNAPSHOT | Daily operations snapshot | Once per business date |

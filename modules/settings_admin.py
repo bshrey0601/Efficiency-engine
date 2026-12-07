@@ -27,7 +27,7 @@ def render() -> None:
     with tabs[0]:
         st.caption("All thresholds are demonstration assumptions (source ASM-01), not company policy. Changes take effect "
                    "immediately in KPIs, exceptions and automation rules, and are written to the audit log.")
-        th = tbl[~tbl.key.str.startswith("routing.")]
+        th = tbl[~tbl.key.str.startswith(("routing.", "system."))]
         with st.form("set_thresholds"):
             new = {}
             cols = st.columns(2)

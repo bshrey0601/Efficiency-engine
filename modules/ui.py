@@ -184,3 +184,52 @@ def money_cols(*names: str) -> dict:
 def download_df(df: pd.DataFrame, filename: str, label: str = "Download CSV", key: str | None = None) -> None:
     st.download_button(label, df.to_csv(index=False).encode("utf-8"), file_name=filename, mime="text/csv",
                        key=key or f"dl_{filename}", icon=":material/download:")
+
+
+def sparkline(values: list, status: str = "neutral", width: int = 110, height: int = 30) -> str:
+    """Tiny trend line as a data-URI SVG (inline <svg> is sanitized by st.html). Draws once; respects reduced motion."""
+    import base64
+
+    vals = [v for v in values if v is not None]
+    if len(vals) < 2:
+        return ""
+    lo, hi = min(vals), max(vals)
+    span = (hi - lo) or 1.0
+    pts = []
+    for i, v in enumerate(vals):
+        x = 2 + i * (width - 4) / (len(vals) - 1)
+        y = height - 3 - (v - lo) / span * (height - 6)
+        pts.append(f"{x:.1f},{y:.1f}")
+    color = {"good": "#0E9F8E", "warning": "#D69E2E", "critical": "#C53030"}.get(status, "#3A7BC8")
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}' viewBox='0 0 {width} {height}'>"
+           "<style>.l{stroke-dasharray:1;stroke-dashoffset:1;animation:d 1s ease-out .2s forwards}"
+           "@keyframes d{to{stroke-dashoffset:0}}@media (prefers-reduced-motion:reduce){.l{animation:none;stroke-dashoffset:0}}</style>"
+           f"<polyline class='l' pathLength='1' fill='none' stroke='{color}' stroke-width='2' stroke-linecap='round' "
+           f"stroke-linejoin='round' points='{' '.join(pts)}'/>"
+           f"<circle cx='{pts[-1].split(',')[0]}' cy='{pts[-1].split(',')[1]}' r='2.6' fill='{color}'/></svg>")
+    data = base64.b64encode(svg.encode()).decode()
+    return f"<img src='data:image/svg+xml;base64,{data}' width='{width}' height='{height}' alt='14-day trend'>"
+
+
+BAND_CLASS = {"Act today": "today", "This week": "week", "Monitor": "monitor"}
+BAND_PILL = {"Act today": "critical", "This week": "warning", "Monitor": "neutral"}
+
+
+def priority_card(r, show_score: bool = True) -> str:
+    due = "Not set" if r["due"] is None or pd.isna(r["due"]) else f"{pd.Timestamp(r['due']):%a %b %d}"
+    status = "" if r.get("status", "Open") == "Open" else f" · {escape(str(r['status']))}"
+    score = f"<span class='ee-score'>score {int(r['score'])}{status}</span>" if show_score else ""
+    return (f"<div class='ee-prio ee-prio--{BAND_CLASS.get(r['band'], 'monitor')}'>{score}"
+            f"{pill(BAND_PILL.get(r['band'], 'neutral'), r['band'])} {pill('info', str(r['area']))}"
+            f"<h4>{escape(str(r['title']))}</h4><div class='ee-grid'>"
+            f"<div><span>What happened</span>{escape(str(r['what']))}</div>"
+            f"<div><span>Why it matters</span>{escape(str(r['why']))}</div>"
+            f"<div><span>Business impact</span>{escape(str(r['impact']))}</div>"
+            f"<div><span>Responsible</span>{escape(str(r['owner']))}</div>"
+            f"<div><span>Leadership should consider</span>{escape(str(r['action']))}</div>"
+            f"<div><span>Decision needed by</span>{escape(due)}</div></div></div>")
+
+
+def basis_badge(basis: str) -> str:
+    cls = {"Measured": "measured", "Logged": "logged", "Projection": "projection"}.get(basis, "not")
+    return f"<span class='ee-basis ee-basis--{cls}'>{escape(basis)}</span>"

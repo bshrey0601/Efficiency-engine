@@ -2,7 +2,16 @@
 
 A plain-language guide to using the Efficiency Engine day to day. (In this demo you choose your role in the sidebar; in a real deployment it would come from your company login.)
 
-## For the Director of Operations — 5 minutes each morning
+## For the Director of Operations — 60 seconds each morning
+
+1. The app opens on the **Director Briefing**. Read the headline sentence, the three KPI cards (arrow = change since yesterday, line = last 14 days) and the top three priorities.
+2. Skim **Since yesterday** and **Next 3 days**. That replaces most status questions.
+3. Open the **Decision Center** to act: **Acknowledge** (seen), **Assign** (to a named owner), **Defer** (to a date, with a reason), **Resolve** (with how it was handled) or **Reopen**. Everything is logged under **History**, and automated reminders stop for resolved items and for deferred items until their date.
+4. **Finance → Forecast & scenarios** shows where year-end spend is heading under three transparent methods; move the scenario slider to test ±30% future spend.
+5. **Meetings → Meeting necessity** shows which recurring status meetings could become asynchronous updates; **Pre-meeting brief** gives an exceptions-only agenda and can request updates from owners who haven't reported.
+6. Once a week, log your routine status-checking hours in the **Automation Impact Tracker** so the time saved is measured, not assumed.
+
+### The full dashboard (when you want detail)
 
 1. Open **Executive Command Center**.
 2. Read the strip at the top: critical exceptions, decisions waiting for you, overdue tasks.
@@ -18,6 +27,10 @@ A plain-language guide to using the Efficiency Engine day to day. (In this demo 
 You no longer need to ask people for status — if something is missing or late, it shows up here.
 
 ## For team members with action items
+
+**Quickest:** open **My Action Items**, pick your name (in a real deployment this comes from your login), choose the item and tap *On track*, *At risk*, *Blocked* (say what's blocking you) or *Done*. Tick "I need a leadership decision" only when you do. That post is your status update — no meeting needed. You can only update items you own.
+
+Coordinators can also use **Meeting & Action-Item Automation → Update progress**:
 
 1. Open **Meeting & Action-Item Automation → Update progress**.
 2. Pick your task, change the status, and add a blocker if you are stuck. Saving with no changes records "confirmed on track" — that *is* your status update; no meeting needed.
@@ -47,7 +60,8 @@ You no longer need to ask people for status — if something is missing or late,
 
 ## For any employee — Administrative Self-Service
 
-1. **Knowledge center**: search for vendor setup, billing status or system access.
+1. **Check a status now**: type an invoice reference to see whether it is awaiting approval, approved or paid (status only — no amounts), or a vendor name to see whether it is set up.
+1. **Knowledge center**: search for vendor setup, billing status or system access, and say whether the article answered your question.
 2. Not answered? **Submit a request** using the matching form. You'll get a **tracking ID** like `ADM-20261204-021`.
 3. **Track a request** with that ID to see the status, the owner, the next action and the history — no need to email anyone.
 4. Use **Feedback** to report a missing or wrong answer.

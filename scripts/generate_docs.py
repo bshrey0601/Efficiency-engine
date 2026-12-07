@@ -17,6 +17,11 @@ from services import config  # noqa: E402
 from services.roadmap import APPROVALS, ROADMAP  # noqa: E402
 
 TABLE_PURPOSE = {
+    "kpi_snapshots": "One row per KPI per day. Today's row is 'live'; earlier days back-filled from dated records are 'recomputed'. Powers 'vs. yesterday' deltas and sparklines.",
+    "exception_states": "Decision Center register: lifecycle state (Open, Acknowledged, Assigned, Deferred, Resolved) of each leadership item, keyed like the notification dedupe key.",
+    "exception_events": "Append-only history of every Decision Center action, with actor, role and reason.",
+    "time_logs": "Weekly values a person enters (for example the Director's routine status-checking hours) so impact is measured, not assumed.",
+    "self_service_events": "Self-service lookups and knowledge-article feedback, used for the deflection rate.",
     "roles": "Role catalogue for role-based access control.",
     "departments": "Cost centers / teams used for filtering.",
     "users": "Users mapped to roles (simulated in the demo).",

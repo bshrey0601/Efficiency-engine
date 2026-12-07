@@ -8,7 +8,7 @@ A working Streamlit + SQL application built in response to the Business Analyst 
 
 **▶ Live tool:** https://efficiency-engine.streamlit.app · **Project page (GitHub Pages):** https://bshrey0601.github.io/Efficiency-engine/
 
-![Executive Command Center (synthetic demonstration data)](docs/images/command_center.png)
+![Director Briefing — the 60-second landing page (synthetic demonstration data)](docs/images/director_briefing.png)
 
 ## What it delivers
 
@@ -17,6 +17,8 @@ A working Streamlit + SQL application built in response to the Business Analyst 
 | **1. Workflow Triage & Automation Plan.** Meeting Hygiene & Action Items is automated end to end. | App: *Meeting & Action-Item Automation* + *Automation & Workflow Center* · [docs/workflow_automation_plan.md](docs/workflow_automation_plan.md) |
 | **2. Status-Free Operations Health Dashboard** with 3 KPIs and the reasoning for choosing them | App: *Executive Command Center* · [docs/dashboard_wireframe.md](docs/dashboard_wireframe.md) |
 | **3. Executive summary** (179 words; the #1 bottleneck and two 30-day recommendations) | App: *Executive Reporting* · [docs/executive_summary.md](docs/executive_summary.md) |
+
+**New (December 2026): the Director experience.** A 60-second *Director Briefing* landing page, a *Decision Center* where leadership items are acknowledged, assigned, deferred or resolved (and automation stops chasing them), year-end budget *forecasts & scenarios*, *meeting-necessity* analysis with pre-meeting briefs and async update requests, owner check-ins in *My Action Items*, live invoice/vendor status lookups, and an *Automation Impact Tracker* that keeps measured results apart from projections. Review and rationale: [docs/critical_review.md](docs/critical_review.md) · [CHANGELOG.md](CHANGELOG.md)
 
 Full report: [docs/case_study_solution.md](docs/case_study_solution.md) · Presentation outline: [docs/presentation.md](docs/presentation.md) · Demo script: [docs/demo_script.md](docs/demo_script.md) · User guide: [docs/user_guide.md](docs/user_guide.md)
 
@@ -27,9 +29,17 @@ Full report: [docs/case_study_solution.md](docs/case_study_solution.md) · Prese
 
 Each one shows its formula, SQL, records and sources. If its data is missing, it shows **N/A** instead of a guess.
 
-## The 12 modules
+## The 16 pages, in five sections
 
-Executive Command Center · Finance & Budget Intelligence · Recruitment Intelligence · Meeting & Action-Item Automation · Administrative Self-Service · Unified Data Intake Center · Intelligent Operations Assistant · Executive Reporting · Automation & Workflow Center · Data Sources & Audit Trail · Settings & Administration · About the Project
+- **Leadership:** Director Briefing · Executive Command Center · Decision Center
+- **Operations:** Finance & Budget Intelligence (incl. Forecast & scenarios) · Recruitment Intelligence · Meeting & Action-Item Automation (incl. Meeting necessity, Pre-meeting brief) · My Action Items
+- **Self-service:** Administrative Self-Service (incl. live status lookups) · Intelligent Operations Assistant
+- **Data & automation:** Unified Data Intake Center · Automation & Workflow Center · Executive Reporting · Automation Impact Tracker
+- **Governance:** Data Sources & Audit Trail · Settings & Administration · About the Project
+
+Directors land on the Director Briefing; roles without leadership scope land on Administrative Self-Service.
+
+**Demo data stays current.** Demonstration records are regenerated for each new business date so deadlines and KPIs stay realistic (the app says when this happens; set `EE_DEMO_ROLLING=false` to turn it off). Case-study-facts data is never regenerated.
 
 **Two data modes** (sidebar):
 - **Demonstration data**: synthetic, labelled records that exercise every workflow.
@@ -112,24 +122,25 @@ For real deployment, use company-approved hosting, SSO, a managed database with 
 ## Repository layout
 
 ```
-app.py                      Streamlit entry point (st.navigation, 12 pages)
+app.py                      Streamlit entry point (st.navigation, 16 pages in 5 sections)
 modules/                    UI pages + shared components (no SQL in pages)
 database/                   models.py (schema) · connection.py · queries.py (parameterized, role-checked) · seed_demo_data.py · schema.sql
 services/                   kpi_engine · automation · notifications · validation · intake · report_generator · assistant
                             · authentication · source_tracking · roi · note_extraction · roadmap · config
+                            · briefing · snapshots · decision_center · forecasting · meeting_insights · self_service · impact
 scripts/                    initialize_database.py · run_automations.py · generate_docs.py
 data/input_templates/       blank CSV templates per dataset
 data/synthetic_demo/        example rows + a deliberately invalid file for the validation demo
 site/                       static GitHub Pages project page that embeds the live app
 docs/                       report, deliverables, architecture, data dictionary, security, roadmap, guides
-tests/                      96 tests mapped to the 20 acceptance criteria
+tests/                      135 tests: the 20 acceptance criteria + the Director-experience upgrades
 .github/workflows/ci.yml    CI: install, seed, pytest on Python 3.11 and 3.13
 .github/workflows/pages.yml GitHub Pages deployment of site/
 ```
 
 ## Testing
 
-`pytest -q` runs 96 tests: KPIs, validation, exports, idempotent automation, role restrictions, N/A handling, repository hygiene, and every page rendered for all six roles in both modes through Streamlit's `AppTest`. Results and limits are in [docs/test_results.md](docs/test_results.md). Traceability from requirements to tests is in [docs/requirements_traceability.md](docs/requirements_traceability.md).
+`pytest -q` runs 135 tests: KPIs, validation, exports, idempotent automation, role restrictions, N/A handling, repository hygiene, the Decision Center lifecycle and reminder suppression, forecast math, meeting rules, owner-only check-ins, self-service lookups and deflection, impact bases, rolling demo data, and every page rendered for all six roles in both modes through Streamlit's `AppTest`. Results and limits are in [docs/test_results.md](docs/test_results.md). Traceability from requirements to tests is in [docs/requirements_traceability.md](docs/requirements_traceability.md).
 
 ## Technology
 
@@ -137,7 +148,7 @@ Python · Streamlit · SQLAlchemy Core · SQLite / PostgreSQL · pandas · Plotl
 
 ## Limitations
 
-The roles are simulated, notifications only go to a local outbox, and scheduling needs an external scheduler. Hosted SQLite is not durable. Self-service articles are proposed templates, because no official procedures were supplied. All business-impact figures are projections until a pilot measures them.
+The roles are simulated, notifications only go to a local outbox, and scheduling needs an external scheduler. Hosted SQLite is not durable. Self-service articles are proposed templates, because no official procedures were supplied. Business-impact figures are projections until a pilot measures them; the Impact Tracker labels each figure as measured, logged, projection or not measured. Forecasts are estimates with their formulas shown.
 
 ---
 Built by **Shrey Bhatt** · MS Business Analytics (FinTech), Washington University in St. Louis, Olin Business School

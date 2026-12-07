@@ -19,7 +19,8 @@ from database import models as m
 from services import config
 from services.authentication import Actor, require
 
-DATE_SUFFIXES = ("_date", "_due", "_at", "deadline", "last_updated", "period_month", "period_start", "period_end")
+DATE_SUFFIXES = ("_date", "_due", "_at", "deadline", "last_updated", "period_month", "period_start", "period_end",
+                 "_until", "first_seen", "week_start")
 TEXT_DATE_COLUMNS = {"publication_date"}  # free text such as "Undated"
 
 
@@ -497,6 +498,12 @@ def add_action_item(conn: Connection, actor: Actor, record: dict) -> str:
 
 def update_action_item(conn: Connection, actor: Actor, action_id: str, changes: dict) -> dict:
     require(actor, "meetings.write")
+    return _update_action_item(conn, actor, action_id, changes)
+
+
+def _update_action_item(conn: Connection, actor: Actor, action_id: str, changes: dict) -> dict:
+    """Validated update with history and audit. Callers must have checked authorization
+    (meetings.write, or ownership of the item for an owner's own check-in)."""
     t = m.action_items
     before = conn.execute(select(t).where(t.c.action_id == action_id)).mappings().first()
     if before is None:

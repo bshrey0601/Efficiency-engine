@@ -8,7 +8,7 @@ import streamlit as st
 from sqlalchemy import Engine
 
 from database import queries as q
-from database.connection import ensure_ready
+from database.connection import ensure_ready, refresh_demo_if_stale
 from services import config, kpi_engine as k
 from services.authentication import ROLE_NAMES, Actor
 
@@ -44,7 +44,22 @@ def engine_for(mode: str, url: str | None) -> Engine:
 
 def get_engine(mode: str) -> Engine:
     key = "DATABASE_URL_DEMO" if mode == "demo" else "DATABASE_URL_FACTUAL"
-    return engine_for(mode, _secret(key))
+    url = _secret(key)
+    engine = engine_for(mode, url)
+    if refresh_demo_if_stale(engine, mode, url):
+        flash(f"Demonstration data was regenerated for today ({config.today():%b %d}) so dates and deadlines stay "
+              "realistic. Changes made to demo records on earlier days were reset.", "info")
+    return engine
+
+
+def ensure_daily_snapshot(engine: Engine, mode: str, as_of: date) -> None:
+    """Write today's KPI snapshot once per session per day (cheap; keeps 'vs. yesterday' deltas available)."""
+    from services import snapshots
+
+    key = f"_snap_{mode}_{as_of}"
+    if not st.session_state.get(key):
+        snapshots.ensure_snapshots(engine, as_of)
+        st.session_state[key] = True
 
 
 def _init_state() -> None:
@@ -78,6 +93,7 @@ def build_context() -> Ctx:
     engine = get_engine(mode)
     actor = Actor(f"{st.session_state['role']} (simulated)", st.session_state["role"])
     as_of = config.today()
+    ensure_daily_snapshot(engine, mode, as_of)
     with engine.connect() as conn:
         settings = q.get_settings(conn)
     start, end = k.reporting_period(st.session_state["period"], as_of, int(settings.get("fiscal_year_start_month", 1)))
