@@ -10,7 +10,7 @@ import streamlit as st
 from services import config
 
 st.set_page_config(page_title=config.APP_NAME, page_icon=":material/insights:", layout="wide",
-                   initial_sidebar_state="expanded",
+                   initial_sidebar_state="auto",
                    menu_items={"About": f"{config.APP_NAME} — {config.SUBTITLE}. {config.DISCLAIMER}"})
 
 from modules import (  # noqa: E402 - set_page_config must run first
