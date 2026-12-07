@@ -13,7 +13,7 @@ Executed in the build environment on **December 7, 2026** with `EE_AS_OF=2026-12
 - **Streamlit Community Cloud deployment** was done by the repository owner from `main` (efficiency-engine.streamlit.app); it is outside this test environment.
 - **External notification delivery** is not implemented; Sent/Failed transitions are tested with a fake sender.
 - **Browser rendering** was checked with headless Chromium screenshots (Director Briefing, Decision Center, Finance forecast tab, My Action Items, Impact Tracker; light theme). There are no automated visual-regression tests.
-- **Live Streamlit app**: on December 7 the deployed app was private (anonymous visitors see an access message), so the deployed build could not be checked as a visitor.
+- **Live Streamlit app**: checked on December 7 at https://efficiency-engine.streamlit.app — the Director Briefing loads with the same KPI values as the local build (85.8%, 66.7%, 79.2% for the business date Dec 7). An independent recalculation of the three KPIs from raw records matched the app in 102 of 102 cases (17 business dates × 2 data modes × 3 KPIs); rerun with `python scripts/verify_kpis_independently.py`.
 
 ## Passed tests by file
 

@@ -25,7 +25,7 @@ An evidence-based review of the Efficiency Engine as deployed on December 7, 202
 | Way for task owners to update their own items | **Missing** — the Employee role had no write path | `meetings.write` was Director/Coordinator/Admin only |
 | Measured impact (did hours actually fall?) | **Missing** — only an assumption-driven ROI calculator | `services/roi.py` |
 | Demo data over time | **Defect** — seeded once, then ages: on Dec 7 the hiring rate showed 100%; replayed at Dec 28, on-time completion fell to 35.3% with 12 overdue items and no recent changes | Replay with `EE_AS_OF` |
-| Public access to the live app | **Blocker** — an anonymous visitor (and the Pages site's embedded view) gets "You do not have access to this app or it does not exist" | Opened Dec 7 as a signed-out visitor |
+| Public access to the live app | **Blocker (fixed Dec 7)** — the published link `efficiency-engine.streamlit.app` returned "You do not have access to this app or it does not exist" because the app had been deployed under an auto-generated address; the short address was then assigned to it | Opened Dec 7 as a signed-out visitor; app sharing was already public |
 | Over-built | Twelve flat pages of equal weight; the landing dashboard needs several minutes to read | Sidebar and Command Center |
 
 ## 2. The Director's questions — can the app answer them?
@@ -83,7 +83,7 @@ An evidence-based review of the Efficiency Engine as deployed on December 7, 202
 | Data | SQLite file; PostgreSQL supported in code but **not tested** | Managed PostgreSQL, backups, migrations |
 | Delivery & scheduling | Outbox records; manual or script-triggered runs | Approved email/Teams connector; a scheduler (e.g., cron job or cloud function) |
 | Security review | Parameterized SQL, two-layer scope checks, no secrets in repo | Pen test, data classification, vendor risk review |
-| Hosting | Streamlit Community Cloud (currently private) | Company-approved hosting inside the network |
+| Hosting | Streamlit Community Cloud (public demo) | Company-approved hosting inside the network |
 
 **This application is not enterprise-ready** and is not described as such anywhere in the repository.
 
@@ -117,14 +117,14 @@ Category labels as applied to the 15/15/15/10/10/10/10/5/5/5 weights.
 | Architecture & code quality | 10 | 7 | 7 | Clean service layer + 39 new tests; still SQLite/Streamlit-bound |
 | Security, privacy & governance | 5 | 2 | 2 | No real authentication (by design for a PoC) |
 | Documentation & presentation | 5 | 4 | 5 | This review, changelog, updated guides |
-| Deployment & operational readiness | 5 | 1 | 1 | Live app still private until its sharing is set to public |
-| **Total** | **100** | **65** | **79** | |
+| Deployment & operational readiness | 5 | 1 | 3 | Published link fixed; public app, public repository, CI and Pages; still no scheduler or company hosting |
+| **Total** | **100** | **65** | **81** | |
 
 ## 9. Prioritized upgrade plan
 
 | Pri | Upgrade | Status | Weakness addressed | Value | Complexity | Tools | Effort | Depends on | Recommendation |
 |---|---|---|---|---|---|---|---|---|---|
-| P0 | Make the Streamlit app public | **Owner action** | Visitors can't open the live tool | Critical | Trivial | Streamlit Cloud → Share → "Public" | 1 min | Owner login | Do now |
+| P0 | Fix the live app's published address | **Done** | The published link pointed to an unassigned address | Critical | Trivial | Streamlit Cloud → App settings → App URL | 1 min | Owner login | Shipped |
 | P0 | Rolling demo data | **Done** | Demo aged into misleading numbers | High | Low | SQLAlchemy | 2 h | — | Shipped |
 | P0 | Director Briefing + KPI history | **Done** | No 60-second view; no "since yesterday" | High | Medium | Streamlit, SQL | 1 day | Snapshots | Shipped |
 | P0 | Decision Center lifecycle + reminder suppression | **Done** | Read-only queue; repeat reminders | High | Medium | SQL, audit log | 1 day | — | Shipped |
@@ -145,7 +145,7 @@ Category labels as applied to the 15/15/15/10/10/10/10/5/5/5 weights.
 
 - **Would the Director adopt it?** For a pilot, plausibly: the Briefing and Decision Center replace the daily round of status questions without new habits beyond reading one page. Full adoption depends on real data feeds, SSO and email/Teams delivery, which need IT approval.
 - **What impresses.** Every number opens to its source and formula; the priority score is a published rule, not a black box; handled items stop generating reminders; time saved is measured, not asserted.
-- **What blocks adoption.** No authentication, no live delivery, synthetic data, Streamlit hosting outside the company network, and the app currently being private.
+- **What blocks adoption.** No authentication, no live delivery, synthetic data, and Streamlit hosting outside the company network.
 - **Morning features.** Briefing headline, three KPI deltas, top-3 priorities with decide-by dates, overnight changes, next-3-days due list.
 - **Versus spreadsheets.** One record per item with owners, dates and history; exceptions are computed, not hunted for.
 - **Versus enterprise tools.** Narrower but case-specific and explainable; no licenses required to evaluate the workflow design before choosing a platform.
